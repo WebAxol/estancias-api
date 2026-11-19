@@ -1,0 +1,12 @@
+from abc import ABC, abstractmethod
+
+from src.domain.models.session import IssuedSession
+
+
+class TokenIssuer(ABC):
+    @abstractmethod
+    def issue(self, employee_id: int, role_id: int) -> IssuedSession:
+        """Create a session with a unique token_id and its encoded access token.
+
+        The expiry comes from the adapter's configured TTL.
+        """

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from src.domain.errors import InvalidSessionError
@@ -26,3 +26,11 @@ class Session:
 
     def is_expired(self, now: datetime) -> bool:
         return now >= self.expires_at
+
+
+@dataclass(frozen=True)
+class IssuedSession:
+    """A session together with the encoded token handed to the client."""
+
+    session: Session
+    access_token: str = field(repr=False)
