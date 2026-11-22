@@ -1,8 +1,12 @@
 """In-memory fakes of the domain ports, shared by use case tests."""
 from datetime import datetime, timedelta, timezone
 
-from src.domain.models.employee import Employee
+from dataclasses import replace
+
+from src.domain.models.employee import Employee, RecordMetadata
+from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
 from src.domain.models.session import IssuedSession, Session
+from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.clock import Clock
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.password_hasher import PasswordHasher
@@ -35,6 +39,27 @@ class FakeEmployeeRepository(EmployeeRepository):
         self._by_email[employee.email] = employee
         self.saved.append(employee)
         return employee
+
+
+class FakeAttendanceRepository(AttendanceRepository):
+    def __init__(self, *attendances: EmployeeAttendance) -> None:
+        self.items: list[EmployeeAttendance] = list(attendances)
+        self.save_calls = 0
+
+    def list_by_employees_on_day(self, employee_ids, day):
+        return [
+            a
+            for a in self.items
+            if a.employee_id in set(employee_ids) and a.registered_at.date() == day
+        ]
+
+    def save_all(self, attendances):
+        self.save_calls += 1
+        stored = [
+            replace(a, id=500 + len(self.items) + i) for i, a in enumerate(attendances)
+        ]
+        self.items.extend(stored)
+        return stored
 
 
 class FakePasswordHasher(PasswordHasher):
@@ -112,3 +137,14 @@ def make_session(**overrides) -> Session:
     )
     data.update(overrides)
     return Session(**data)
+
+
+def make_attendance(
+    employee_id=11, status=AttendanceStatus.ON_TIME, at=NOW, **overrides
+) -> EmployeeAttendance:
+    metadata = RecordMetadata(
+        created_by=10, lastly_updated_by=10, created_at=at, lastly_updated_at=at
+    )
+    return EmployeeAttendance(
+        employee_id=employee_id, status=status, metadata=metadata, **overrides
+    )

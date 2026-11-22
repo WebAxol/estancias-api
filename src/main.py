@@ -13,18 +13,24 @@ from datetime import timedelta
 
 from fastapi import FastAPI
 
+from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.domain.models.employee import Employee
 from src.infrastructure.clock.system_clock import SystemClock
+from src.infrastructure.controllers.attendance_http import AttendanceController
 from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
 from src.infrastructure.controllers.session_http import SessionController
+from src.infrastructure.repository.memory_attendance_repository import (
+    MemoryAttendanceRepository,
+)
 from src.infrastructure.repository.memory_employee_repository import (
     MemoryEmployeeRepository,
 )
+from src.infrastructure.routes.attendance import build_attendance_router
 from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.security.bcrypt_password_hasher import BcryptPasswordHasher
@@ -45,6 +51,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     clock = SystemClock()
     hasher = BcryptPasswordHasher()
     employees = MemoryEmployeeRepository()
+    attendances = MemoryAttendanceRepository()
     revoked_tokens = MemoryRevokedTokenCache(clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
 
@@ -74,9 +81,14 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         tokens,
     )
 
+    attendance_controller = AttendanceController(
+        RecordAttendanceUseCase(employees, attendances, revoked_tokens, clock),
+        tokens,
+    )
     app = FastAPI(title="Reto API", version="1")
     register_error_handlers(app)
     app.include_router(build_session_router(session_controller))
     app.include_router(build_employee_router(employee_controller))
+    app.include_router(build_attendance_router(attendance_controller))
     return app
 

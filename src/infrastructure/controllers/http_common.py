@@ -5,9 +5,11 @@ from typing import Any, Callable
 from fastapi.responses import JSONResponse
 
 from src.application.errors import (
+    AttendanceAlreadyRecordedError,
     AuthenticationError,
     EmailAlreadyRegisteredError,
     EmployeeNotFoundError,
+    ForbiddenError,
     InvalidCommandError,
 )
 from src.domain.errors import DomainError, InvalidTokenError
@@ -21,7 +23,9 @@ _ERROR_MAP: tuple[tuple[type[Exception], int, str], ...] = (
     (InvalidCommandError, 400, "INVALID_REQUEST"),
     (InvalidTokenError, 401, "UNAUTHENTICATED"),
     (AuthenticationError, 401, "UNAUTHENTICATED"),
+    (ForbiddenError, 403, "FORBIDDEN"),
     (EmployeeNotFoundError, 404, "NOT_FOUND"),
+    (AttendanceAlreadyRecordedError, 409, "CONFLICT"),
     (EmailAlreadyRegisteredError, 409, "CONFLICT"),
     (DomainError, 400, "INVALID_REQUEST"),
 )

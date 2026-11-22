@@ -122,3 +122,61 @@ def test_unknown_route_uses_envelope(client):
 def test_create_app_requires_secret():
     with pytest.raises(RuntimeError):
         create_app({})
+
+
+def register_employee(client, headers, email, subsidiary_id=None):
+    body = {"name": "N", "email": email, "password": "p", "role_id": 2}
+    if subsidiary_id is not None:
+        body["subsidiary_id"] = subsidiary_id
+    return client.post("/employee", json=body, headers=headers).json()["data"]["employee"]["id"]
+
+
+def test_record_attendance_flow(client):
+    headers = auth(client)
+    a = register_employee(client, headers, "a@x.com")
+    b = register_employee(client, headers, "b@x.com")
+    other = register_employee(client, headers, "o@x.com", subsidiary_id=99)
+    payload = {"records": [{"employee_id": a, "status": "ON_TIME"}, {"employee_id": b, "status": "ABSENT"}]}
+
+    res = client.post("/attendance", json=payload, headers=headers)
+    assert res.status_code == 201
+    assert_envelope(res.json(), True)
+    items = res.json()["data"]["attendances"]
+    assert [i["status"] for i in items] == ["ON_TIME", "ABSENT"]
+
+    again = client.post("/attendance", json=payload, headers=headers)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "CONFLICT"
+
+    forbidden = client.post(
+        "/attendance", json={"records": [{"employee_id": other, "status": "LATE"}]}, headers=headers
+    )
+    assert forbidden.status_code == 403 and forbidden.json()["error"]["code"] == "FORBIDDEN"
+
+    missing = client.post(
+        "/attendance", json={"records": [{"employee_id": 999, "status": "LATE"}]}, headers=headers
+    )
+    assert missing.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"records": []},
+        {"records": "x"},
+        {"records": [1]},
+        {"records": [{"employee_id": 1, "status": "EXITED"}]},
+        {"records": [{"employee_id": 1, "status": "NOPE"}]},
+        {"records": [{"employee_id": "1", "status": "LATE"}]},
+        {"records": [{"employee_id": 1, "status": "LATE"}, {"employee_id": 1, "status": "LATE"}]},
+    ],
+)
+def test_record_attendance_invalid_body(client, payload):
+    res = client.post("/attendance", json=payload, headers=auth(client))
+    assert res.status_code == 400
+    assert_envelope(res.json(), False)
+
+
+def test_record_attendance_requires_auth(client):
+    res = client.post("/attendance", json={"records": []})
+    assert res.status_code == 401

@@ -23,9 +23,10 @@ Protected endpoints require `Authorization: Bearer <access_token>`, where the to
 |------|----------------------|------------------------------------------------------|
 | 400  | `INVALID_REQUEST`    | Body, query, or a field value is invalid. `message` names the field. |
 | 401  | `UNAUTHENTICATED`    | Bad credentials, or missing, expired, or revoked token. |
+| 403  | `FORBIDDEN`          | The caller may not act on a referenced resource.     |
 | 404  | `NOT_FOUND`          | Referenced resource (or the route) does not exist.   |
 | 405  | `METHOD_NOT_ALLOWED` | Method not supported on this route.                  |
-| 409  | `CONFLICT`           | The resource already exists.                         |
+| 409  | `CONFLICT`           | The resource already exists, or the operation duplicates an existing record. |
 | 500  | `INTERNAL_ERROR`     | Unexpected failure. No internal details are exposed. |
 
 ### Employee object
@@ -102,4 +103,32 @@ Responses:
 - 409 `CONFLICT`: email already registered.
 
 ## Attendance
-Not defined yet.
+### Attendance object
+```json
+{
+  "id": 5,
+  "employee_id": 12,
+  "status": "ON_TIME",
+  "registered_by": 10,
+  "registered_at": "2025-01-01T12:00:00+00:00"
+}
+```
+### POST - Record
+`POST /attendance`. Requires authentication. Records today's attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved.
+
+Request body:
+| Field                  | Type    | Required | Notes                                              |
+|------------------------|---------|----------|----------------------------------------------------|
+| `records`              | array   | yes      | Not empty. Each employee at most once.             |
+| `records[].employee_id`| integer | yes      | Positive. Must exist and belong to the caller's subsidiary. |
+| `records[].status`     | string  | yes      | `ON_TIME`, `LATE` or `ABSENT`. `EXITED` is reserved and rejected. |
+
+An employee cannot have two records on the same day (UTC date), unless one of them is `EXITED`. `registered_by` and `registered_at` come from the caller and the server clock.
+
+Responses:
+- 201 `data`: `{ "attendances": [Attendance] }`, in request order.
+- 400 `INVALID_REQUEST`: malformed body, empty or repeated entries, invalid field or status.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: an employee belongs to another subsidiary.
+- 404 `NOT_FOUND`: the caller or a listed employee does not exist.
+- 409 `CONFLICT`: an employee already has a non-`EXITED` record today.

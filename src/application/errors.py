@@ -16,3 +16,11 @@ class EmailAlreadyRegisteredError(ApplicationError):
 
 class EmployeeNotFoundError(ApplicationError):
     """The referenced employee does not exist."""
+
+
+class ForbiddenError(ApplicationError):
+    """The caller is not allowed to act on the referenced resource."""
+
+
+class AttendanceAlreadyRecordedError(ApplicationError):
+    """An employee already has an attendance record for the day."""
