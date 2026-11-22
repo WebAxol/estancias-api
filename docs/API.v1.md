@@ -120,7 +120,7 @@ Request body:
 | Field                  | Type    | Required | Notes                                              |
 |------------------------|---------|----------|----------------------------------------------------|
 | `records`              | array   | yes      | Not empty. Each employee at most once.             |
-| `records[].employee_id`| integer | yes      | Positive. Must exist and belong to the caller's subsidiary. |
+| `records[].employee_id`| integer | yes      | Positive. Must exist and belong to the caller's subsidiary and room. |
 | `records[].status`     | string  | yes      | `ON_TIME`, `LATE` or `ABSENT`. `EXITED` is reserved and rejected. |
 
 An employee cannot have two records on the same day (UTC date), unless one of them is `EXITED`. `registered_by` and `registered_at` come from the caller and the server clock.
@@ -129,6 +129,6 @@ Responses:
 - 201 `data`: `{ "attendances": [Attendance] }`, in request order.
 - 400 `INVALID_REQUEST`: malformed body, empty or repeated entries, invalid field or status.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 403 `FORBIDDEN`: an employee belongs to another subsidiary.
+- 403 `FORBIDDEN`: the caller has no room, or an employee belongs to another subsidiary or room.
 - 404 `NOT_FOUND`: the caller or a listed employee does not exist.
 - 409 `CONFLICT`: an employee already has a non-`EXITED` record today.

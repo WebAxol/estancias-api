@@ -32,9 +32,10 @@ class RecordAttendanceUseCase:
 
         Raises AuthenticationError when the session is expired or revoked,
         EmployeeNotFoundError when the caller or any listed employee does not
-        exist, ForbiddenError when a listed employee belongs to another
-        subsidiary, and AttendanceAlreadyRecordedError when a listed employee
-        already has a non-EXITED record today. Nothing is saved on failure.
+        exist, ForbiddenError when the caller has no room or a listed employee
+        belongs to another subsidiary or another room than the caller, and
+        AttendanceAlreadyRecordedError when a listed employee already has a
+        non-EXITED record today. Nothing is saved on failure.
         """
         session = command.session
         now = self._clock.now()
@@ -44,6 +45,8 @@ class RecordAttendanceUseCase:
         caller = self._employees.find_by_id(session.employee_id)
         if caller is None:
             raise EmployeeNotFoundError("caller does not exist")
+        if caller.room_id is None:
+            raise ForbiddenError("caller has no room assigned")
 
         for entry in command.entries:
             employee = self._employees.find_by_id(entry.employee_id)
@@ -52,6 +55,10 @@ class RecordAttendanceUseCase:
             if employee.subsidiary_id != caller.subsidiary_id:
                 raise ForbiddenError(
                     f"employee {entry.employee_id} belongs to another subsidiary"
+                )
+            if employee.room_id != caller.room_id:
+                raise ForbiddenError(
+                    f"employee {entry.employee_id} belongs to another room"
                 )
 
         employee_ids = [entry.employee_id for entry in command.entries]

@@ -39,10 +39,12 @@ def attendances():
 @pytest.fixture
 def usecase(revoked, attendances):
     employees = FakeEmployeeRepository(
-        make_employee(id=10, email="a@x.com", subsidiary_id=7),
-        make_employee(id=11, email="b@x.com", subsidiary_id=7),
-        make_employee(id=12, email="c@x.com", subsidiary_id=7),
-        make_employee(id=20, email="d@x.com", subsidiary_id=8),
+        make_employee(id=10, email="a@x.com", subsidiary_id=7, room_id=1),
+        make_employee(id=11, email="b@x.com", subsidiary_id=7, room_id=1),
+        make_employee(id=12, email="c@x.com", subsidiary_id=7, room_id=1),
+        make_employee(id=20, email="d@x.com", subsidiary_id=8, room_id=1),
+        make_employee(id=13, email="e@x.com", subsidiary_id=7, room_id=2),
+        make_employee(id=14, email="f@x.com", subsidiary_id=7),
     )
     return RecordAttendanceUseCase(employees, attendances, revoked, FakeClock())
 
@@ -95,6 +97,24 @@ def test_rejects_unknown_employee_and_saves_nothing(usecase, attendances):
 def test_rejects_employee_of_another_subsidiary_and_saves_nothing(usecase, attendances):
     with pytest.raises(ForbiddenError):
         usecase.execute(command((11, S.ON_TIME), (20, S.ON_TIME)))
+    assert attendances.save_calls == 0
+
+
+def test_rejects_employee_of_another_room_and_saves_nothing(usecase, attendances):
+    with pytest.raises(ForbiddenError):
+        usecase.execute(command((11, S.ON_TIME), (13, S.ON_TIME)))
+    assert attendances.save_calls == 0
+
+
+def test_rejects_employee_without_room(usecase, attendances):
+    with pytest.raises(ForbiddenError):
+        usecase.execute(command((14, S.ON_TIME)))
+    assert attendances.save_calls == 0
+
+
+def test_rejects_caller_without_room(usecase, attendances):
+    with pytest.raises(ForbiddenError):
+        usecase.execute(command((11, S.ON_TIME), session=make_session(employee_id=14)))
     assert attendances.save_calls == 0
 
 

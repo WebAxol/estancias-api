@@ -1,6 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from src.infrastructure.repository.memory_employee_repository import (
+    MemoryEmployeeRepository,
+)
 from src.main import create_app
 
 ENV = {
@@ -131,7 +134,16 @@ def register_employee(client, headers, email, subsidiary_id=None):
     return client.post("/employee", json=body, headers=headers).json()["data"]["employee"]["id"]
 
 
-def test_record_attendance_flow(client):
+def test_record_attendance_flow(client, monkeypatch):
+    # No endpoint assigns rooms yet, so put every new employee in room 1.
+    original_save = MemoryEmployeeRepository.save
+
+    def save_in_room(self, employee):
+        employee.room_id = 1
+        return original_save(self, employee)
+
+    monkeypatch.setattr(MemoryEmployeeRepository, "save", save_in_room)
+    client = TestClient(create_app(ENV), raise_server_exceptions=False)
     headers = auth(client)
     a = register_employee(client, headers, "a@x.com")
     b = register_employee(client, headers, "b@x.com")
