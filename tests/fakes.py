@@ -25,6 +25,11 @@ class FakeEmployeeRepository(EmployeeRepository):
             (e for e in self._by_email.values() if e.id == employee_id), None
         )
 
+    def list_by_subsidiary(self, subsidiary_id: int) -> list[Employee]:
+        return [
+            e for e in self._by_email.values() if e.subsidiary_id == subsidiary_id
+        ]
+
     def save(self, employee: Employee) -> Employee:
         employee.id = 100 + len(self.saved)
         self._by_email[employee.email] = employee

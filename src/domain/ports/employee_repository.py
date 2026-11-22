@@ -15,3 +15,7 @@ class EmployeeRepository(ABC):
     @abstractmethod
     def save(self, employee: Employee) -> Employee:
         """Persist a new employee and return it with its generated `id` set."""
+
+    @abstractmethod
+    def list_by_subsidiary(self, subsidiary_id: int) -> list[Employee]:
+        """Return every employee of the subsidiary, or an empty list when there are none."""
