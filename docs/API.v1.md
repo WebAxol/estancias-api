@@ -1,23 +1,105 @@
+# HTTP API v1
+
+## Conventions
+
+### Response envelope
+Every response, including errors, is JSON with this shape:
+
+```json
+{ "success": true,  "message": "…", "data": { } }
+{ "success": false, "message": "…", "error": { "code": "…" } }
+```
+
+- `data` appears only when `success` is `true` and the endpoint returns something. `error` appears only when `success` is `false`. They are mutually exclusive.
+- `message` is human-readable. Clients must branch on `error.code` and the HTTP status, not on `message`.
+- Request bodies are JSON objects (`Content-Type: application/json`) that carry all the data the operation needs.
+- Timestamps are ISO 8601 in UTC.
+
+### Authentication
+Protected endpoints require `Authorization: Bearer <access_token>`, where the token comes from `POST /session`. The token is a JWT (HS256) with claims `sub` (employee id), `role` (role id), `jti` (token id), `iat` and `exp`. A missing, malformed, expired, or revoked token returns 401.
+
+### Error codes
+| HTTP | `error.code`         | Meaning                                              |
+|------|----------------------|------------------------------------------------------|
+| 400  | `INVALID_REQUEST`    | Body, query, or a field value is invalid. `message` names the field. |
+| 401  | `UNAUTHENTICATED`    | Bad credentials, or missing, expired, or revoked token. |
+| 404  | `NOT_FOUND`          | Referenced resource (or the route) does not exist.   |
+| 405  | `METHOD_NOT_ALLOWED` | Method not supported on this route.                  |
+| 409  | `CONFLICT`           | The resource already exists.                         |
+| 500  | `INTERNAL_ERROR`     | Unexpected failure. No internal details are exposed. |
+
+### Employee object
+```json
+{
+  "id": 12,
+  "name": "Ana Lopez",
+  "email": "ana@example.com",
+  "role_id": 2,
+  "subsidiary_id": 1,
+  "room_id": null,
+  "schedule_id": null
+}
+```
+`password_hash` is never returned.
+
 ## Session
 
 ### GET - Info
+Not implemented yet.
 
 ### POST - Login
+`POST /session`. Public.
+
+Request body:
+| Field      | Type   | Required | Notes                      |
+|------------|--------|----------|----------------------------|
+| `email`    | string | yes      | Must contain `@`. Used as given, case-sensitive. |
+| `password` | string | yes      | Not empty.                 |
+
+Responses:
+- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string }`
+- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 401 `UNAUTHENTICATED`: unknown email or wrong password (same message for both).
 
 ### DELETE - Logout
+`DELETE /session`. Requires authentication. No body. Revokes the presented token until it expires. A second call with the same token returns 401 because the token is already revoked.
+
+Responses:
+- 200: no `data`.
+- 401 `UNAUTHENTICATED`: missing, invalid, or expired token.
 
 ## Employee
 
 ### GET - List
+`GET /employee`. Requires authentication. Returns the employees of the caller's subsidiary.
 
-Requires authentication. Returns the employees of the caller's subsidiary.
+Query:
+- `subsidiary_id` (optional, positive integer). Lists that subsidiary instead.
 
-- Query: `subsidiary_id` (optional, positive integer). Lists that subsidiary instead.
-- 200: list of employees.
-- 400: invalid `subsidiary_id`.
-- 401: session expired or revoked.
-- 404: caller no longer exists.
+Responses:
+- 200 `data`: `{ "employees": [Employee] }` (empty list when there are none).
+- 400 `INVALID_REQUEST`: invalid `subsidiary_id`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: caller no longer exists.
 
-### 
+### POST - Register
+`POST /employee`. Requires authentication. Creates an employee.
+
+Request body:
+| Field           | Type    | Required | Notes                                              |
+|-----------------|---------|----------|----------------------------------------------------|
+| `name`          | string  | yes      | Not blank.                                         |
+| `email`         | string  | yes      | Must contain `@`. Must be unique.                  |
+| `password`      | string  | yes      | Not empty. Stored hashed (bcrypt).                 |
+| `role_id`       | integer | yes      | Positive.                                          |
+| `subsidiary_id` | integer | no       | Positive. Defaults to the caller's subsidiary.     |
+
+Responses:
+- 201 `data`: `{ "employee": Employee }`
+- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: caller no longer exists.
+- 409 `CONFLICT`: email already registered.
 
 ## Attendance
+Not defined yet.

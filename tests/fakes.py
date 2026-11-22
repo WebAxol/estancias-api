@@ -74,6 +74,9 @@ class FakeTokenIssuer(TokenIssuer):
         )
         return IssuedSession(session=session, access_token=f"jwt-{session.token_id}")
 
+    def verify(self, access_token: str) -> Session:
+        raise NotImplementedError
+
 
 class FakeRevokedTokenCache(RevokedTokenCache):
     def __init__(self) -> None:

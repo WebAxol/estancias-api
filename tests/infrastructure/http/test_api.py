@@ -1,0 +1,124 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from src.main import create_app
+
+ENV = {
+    "JWT_SECRET": "test-secret",
+    "BOOTSTRAP_ADMIN_EMAIL": "admin@example.com",
+    "BOOTSTRAP_ADMIN_PASSWORD": "admin-pass",
+}
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app(ENV), raise_server_exceptions=False)
+
+
+def login(client, email="admin@example.com", password="admin-pass"):
+    return client.post("/session", json={"email": email, "password": password})
+
+
+def auth(client) -> dict:
+    token = login(client).json()["data"]["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def assert_envelope(body: dict, success: bool):
+    assert body["success"] is success
+    assert isinstance(body["message"], str)
+    assert ("data" in body) != ("error" in body) or (success and "data" not in body and "error" not in body)
+    if not success:
+        assert "data" not in body and "code" in body["error"]
+
+
+def test_login_success(client):
+    res = login(client)
+    body = res.json()
+    assert res.status_code == 200
+    assert_envelope(body, True)
+    assert body["data"]["token_type"] == "bearer"
+    assert body["data"]["access_token"] and body["data"]["expires_at"]
+
+
+@pytest.mark.parametrize(
+    "payload,status",
+    [
+        ({"email": "admin@example.com", "password": "wrong"}, 401),
+        ({"email": "nobody@example.com", "password": "x"}, 401),
+        ({"email": "admin@example.com"}, 400),
+        ({"email": "bad", "password": "x"}, 400),
+        ([1, 2], 400),
+    ],
+)
+def test_login_failures(client, payload, status):
+    res = client.post("/session", json=payload)
+    assert res.status_code == status
+    assert_envelope(res.json(), False)
+
+
+def test_login_invalid_json(client):
+    res = client.post("/session", content="{oops", headers={"Content-Type": "application/json"})
+    assert res.status_code == 400
+    assert_envelope(res.json(), False)
+
+
+def test_protected_routes_require_bearer_token(client):
+    for headers in ({}, {"Authorization": "Basic abc"}, {"Authorization": "Bearer junk"}):
+        res = client.get("/employee", headers=headers)
+        assert res.status_code == 401
+        assert res.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_register_then_list(client):
+    headers = auth(client)
+    res = client.post(
+        "/employee",
+        headers=headers,
+        json={"name": "Ana", "email": "ana@example.com", "password": "pw", "role_id": 2},
+    )
+    assert res.status_code == 201
+    employee = res.json()["data"]["employee"]
+    assert employee["subsidiary_id"] == 1 and "password_hash" not in employee
+
+    listed = client.get("/employee", headers=headers)
+    assert listed.status_code == 200
+    emails = [e["email"] for e in listed.json()["data"]["employees"]]
+    assert emails == ["admin@example.com", "ana@example.com"]
+    assert login(client, "ana@example.com", "pw").status_code == 200
+
+
+def test_register_conflict_and_validation(client):
+    headers = auth(client)
+    dup = {"name": "A", "email": "admin@example.com", "password": "pw", "role_id": 1}
+    assert client.post("/employee", headers=headers, json=dup).status_code == 409
+    bad = {**dup, "email": "new@example.com", "role_id": "x"}
+    assert client.post("/employee", headers=headers, json=bad).status_code == 400
+
+
+def test_list_filter_by_subsidiary(client):
+    headers = auth(client)
+    assert client.get("/employee?subsidiary_id=2", headers=headers).json()["data"] == {"employees": []}
+    for bad in ("abc", "0", "-1", "1.5"):
+        res = client.get(f"/employee?subsidiary_id={bad}", headers=headers)
+        assert res.status_code == 400, bad
+
+
+def test_logout_revokes_token(client):
+    headers = auth(client)
+    res = client.delete("/session", headers=headers)
+    assert res.status_code == 200
+    assert_envelope(res.json(), True)
+    assert "data" not in res.json()
+    assert client.get("/employee", headers=headers).status_code == 401
+
+
+def test_unknown_route_uses_envelope(client):
+    res = client.get("/nope")
+    assert res.status_code == 404
+    assert_envelope(res.json(), False)
+
+
+def test_create_app_requires_secret():
+    with pytest.raises(RuntimeError):
+        create_app({})

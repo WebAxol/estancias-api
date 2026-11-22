@@ -16,3 +16,7 @@ class InvalidAttendanceError(DomainError):
 
 class InvalidSessionError(DomainError):
     pass
+
+
+class InvalidTokenError(DomainError):
+    """The access token is malformed, has a bad signature, or is expired."""

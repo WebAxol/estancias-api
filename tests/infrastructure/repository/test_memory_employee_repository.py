@@ -1,0 +1,33 @@
+from src.domain.models.employee import Employee
+from src.infrastructure.repository.memory_employee_repository import (
+    MemoryEmployeeRepository,
+)
+
+
+def new_employee(email="a@x.com", subsidiary_id=1) -> Employee:
+    return Employee(subsidiary_id=subsidiary_id, role_id=1, name="A", email=email, password_hash="h")
+
+
+def test_save_assigns_incrementing_ids_and_finds_by_id_and_email():
+    repo = MemoryEmployeeRepository()
+    first = repo.save(new_employee("a@x.com"))
+    second = repo.save(new_employee("b@x.com"))
+    assert (first.id, second.id) == (1, 2)
+    assert repo.find_by_id(2).email == "b@x.com"
+    assert repo.find_by_email("a@x.com").id == 1
+    assert repo.find_by_id(99) is None and repo.find_by_email("z@x.com") is None
+
+
+def test_list_by_subsidiary_filters():
+    repo = MemoryEmployeeRepository()
+    repo.save(new_employee("a@x.com", 1))
+    repo.save(new_employee("b@x.com", 2))
+    assert [e.email for e in repo.list_by_subsidiary(2)] == ["b@x.com"]
+    assert repo.list_by_subsidiary(3) == []
+
+
+def test_returned_objects_are_copies():
+    repo = MemoryEmployeeRepository()
+    saved = repo.save(new_employee())
+    saved.name = "Changed"
+    assert repo.find_by_id(saved.id).name == "A"
