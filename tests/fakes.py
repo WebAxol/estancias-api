@@ -1,0 +1,82 @@
+"""In-memory fakes of the domain ports, shared by use case tests."""
+from datetime import datetime, timedelta, timezone
+
+from src.domain.models.employee import Employee
+from src.domain.models.session import IssuedSession, Session
+from src.domain.ports.employee_repository import EmployeeRepository
+from src.domain.ports.password_hasher import PasswordHasher
+from src.domain.ports.revoked_token_cache import RevokedTokenCache
+from src.domain.ports.token_issuer import TokenIssuer
+
+NOW = datetime(2025, 1, 1, 12, 0, tzinfo=timezone.utc)
+
+
+class FakeEmployeeRepository(EmployeeRepository):
+    def __init__(self, *employees: Employee) -> None:
+        self._by_email = {e.email: e for e in employees}
+
+    def find_by_email(self, email: str) -> Employee | None:
+        return self._by_email.get(email)
+
+
+class FakePasswordHasher(PasswordHasher):
+    """Treats `hashed:<plain>` as the hash of `<plain>`."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    def verify(self, plain_password: str, password_hash: str) -> bool:
+        self.calls.append((plain_password, password_hash))
+        return password_hash == f"hashed:{plain_password}"
+
+
+class FakeTokenIssuer(TokenIssuer):
+    def __init__(self) -> None:
+        self.calls: list[tuple[int, int]] = []
+
+    def issue(self, employee_id: int, role_id: int) -> IssuedSession:
+        self.calls.append((employee_id, role_id))
+        session = Session(
+            employee_id=employee_id,
+            role_id=role_id,
+            token_id=f"token-{len(self.calls)}",
+            issued_at=NOW,
+            expires_at=NOW + timedelta(hours=1),
+        )
+        return IssuedSession(session=session, access_token=f"jwt-{session.token_id}")
+
+
+class FakeRevokedTokenCache(RevokedTokenCache):
+    def __init__(self) -> None:
+        self.revoked: dict[str, datetime] = {}
+
+    def revoke(self, token_id: str, expires_at: datetime) -> None:
+        self.revoked[token_id] = expires_at
+
+    def is_revoked(self, token_id: str) -> bool:
+        return token_id in self.revoked
+
+
+def make_employee(**overrides) -> Employee:
+    data = dict(
+        subsidiary_id=1,
+        role_id=2,
+        name="Ana",
+        email="ana@example.com",
+        password_hash="hashed:secret",
+        id=10,
+    )
+    data.update(overrides)
+    return Employee(**data)
+
+
+def make_session(**overrides) -> Session:
+    data = dict(
+        employee_id=10,
+        role_id=2,
+        token_id="token-1",
+        issued_at=NOW,
+        expires_at=NOW + timedelta(hours=1),
+    )
+    data.update(overrides)
+    return Session(**data)
