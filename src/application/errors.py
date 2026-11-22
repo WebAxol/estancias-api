@@ -8,3 +8,11 @@ class InvalidCommandError(ApplicationError):
 
 class AuthenticationError(ApplicationError):
     """Credentials are not valid. Deliberately does not say which part failed."""
+
+
+class EmailAlreadyRegisteredError(ApplicationError):
+    """Another employee already uses this email."""
+
+
+class EmployeeNotFoundError(ApplicationError):
+    """The referenced employee does not exist."""

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from src.domain.models.employee import Employee
 from src.domain.models.session import IssuedSession, Session
+from src.domain.ports.clock import Clock
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
@@ -14,9 +15,21 @@ NOW = datetime(2025, 1, 1, 12, 0, tzinfo=timezone.utc)
 class FakeEmployeeRepository(EmployeeRepository):
     def __init__(self, *employees: Employee) -> None:
         self._by_email = {e.email: e for e in employees}
+        self.saved: list[Employee] = []
 
     def find_by_email(self, email: str) -> Employee | None:
         return self._by_email.get(email)
+
+    def find_by_id(self, employee_id: int) -> Employee | None:
+        return next(
+            (e for e in self._by_email.values() if e.id == employee_id), None
+        )
+
+    def save(self, employee: Employee) -> Employee:
+        employee.id = 100 + len(self.saved)
+        self._by_email[employee.email] = employee
+        self.saved.append(employee)
+        return employee
 
 
 class FakePasswordHasher(PasswordHasher):
@@ -28,6 +41,17 @@ class FakePasswordHasher(PasswordHasher):
     def verify(self, plain_password: str, password_hash: str) -> bool:
         self.calls.append((plain_password, password_hash))
         return password_hash == f"hashed:{plain_password}"
+
+    def hash(self, plain_password: str) -> str:
+        return f"hashed:{plain_password}"
+
+
+class FakeClock(Clock):
+    def __init__(self, now: datetime = NOW) -> None:
+        self._now = now
+
+    def now(self) -> datetime:
+        return self._now
 
 
 class FakeTokenIssuer(TokenIssuer):

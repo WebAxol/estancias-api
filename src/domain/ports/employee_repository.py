@@ -7,3 +7,11 @@ class EmployeeRepository(ABC):
     @abstractmethod
     def find_by_email(self, email: str) -> Employee | None:
         """Return the employee with this email, or None when it does not exist."""
+
+    @abstractmethod
+    def find_by_id(self, employee_id: int) -> Employee | None:
+        """Return the employee with this id, or None when it does not exist."""
+
+    @abstractmethod
+    def save(self, employee: Employee) -> Employee:
+        """Persist a new employee and return it with its generated `id` set."""
