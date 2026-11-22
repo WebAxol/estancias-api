@@ -2,7 +2,7 @@
 
 FastAPI service for employee sessions, employee registration and attendance records. Endpoint contracts are in [docs/API.v1.md](docs/API.v1.md) and requirements in [docs/REQUIREMENTS.v1.md](docs/REQUIREMENTS.v1.md).
 
-> **Storage is in memory.** Employees, attendance records and revoked tokens are lost when the process stops. The PostgreSQL schema in `../db` is not connected to the API yet.
+> **Storage.** With `POSTGRES_DB` set, employees and attendance are stored in the PostgreSQL database from `../db`. Without it they are kept in memory and lost on restart. Revoked tokens (logout) are always kept in memory.
 
 ## Requirements
 
@@ -27,7 +27,13 @@ The app reads environment variables at startup. Locally they come from `.env` (t
 |----------------------------|----------|---------|--------------------------------------------------------------------|
 | `JWT_SECRET`               | yes      |         | Key used to sign access tokens. The app refuses to start without it. |
 | `JWT_TTL_MINUTES`          | no       | `60`    | Access token lifetime.                                             |
-| `BOOTSTRAP_ADMIN_EMAIL`    | no       |         | Seeds a first employee, because storage starts empty.              |
+| `POSTGRES_DB`              | no       |         | Database name. Setting it turns on PostgreSQL storage. Same name as in `../db/.env`. |
+| `POSTGRES_USER`            | with `POSTGRES_DB` |  | Database user. Same as in `../db/.env`.                          |
+| `POSTGRES_PASSWORD`        | with `POSTGRES_DB` |  | Database password. Same as in `../db/.env`.                      |
+| `POSTGRES_HOST`            | no       | `localhost` | Database host.                                                |
+| `POSTGRES_PORT`            | no       | `5432`  | Database port. Same as in `../db/.env`.                            |
+| `DB_POOL_MAX_SIZE`         | no       | `10`    | Maximum connections in the pool.                                   |
+| `BOOTSTRAP_ADMIN_EMAIL`    | no       |         | Creates a first employee if that email does not exist yet.         |
 | `BOOTSTRAP_ADMIN_PASSWORD` | if email is set |  | Password of the seeded employee.                                   |
 | `BOOTSTRAP_ADMIN_ROLE_ID`  | no       | `1`     | Role of the seeded employee (1 Employee, 2 Coordinator, 3 Manager, 4 Director). |
 | `BOOTSTRAP_SUBSIDIARY_ID`  | no       | `1`     | Subsidiary of the seeded employee.                                 |
@@ -44,7 +50,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 cp .env.sample .env
 ```
 
-Edit `.env`: set `JWT_SECRET` and `BOOTSTRAP_ADMIN_PASSWORD`. `.env` is git-ignored. Then start the server:
+Edit `.env`: set `JWT_SECRET` and `BOOTSTRAP_ADMIN_PASSWORD`. To use the database, start it first (see `../db/README.md`) and copy `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_PORT` from `../db/.env`. The bootstrap employee needs `BOOTSTRAP_SUBSIDIARY_ID` and `BOOTSTRAP_ADMIN_ROLE_ID` to exist in the database. Loading `../db/seeds/dev-seed.sql` creates subsidiaries 1 and 2. `.env` is git-ignored. Then start the server:
 
 ```bash
 uvicorn --factory src.main:create_app --env-file .env --reload --port 8000
@@ -69,7 +75,7 @@ The response contains the access token. Send it as `Authorization: Bearer <token
 pytest
 ```
 
-`pytest.ini` already sets the path and the `tests/` directory. The tests do not need environment variables.
+`pytest.ini` already sets the path and the `tests/` directory. The PostgreSQL adapter tests are skipped unless `TEST_DATABASE_URL` is set, for example `postgresql://estancias_user:<password>@localhost:5432/estancias`. They build the schema from `../db/migrations` in a temporary PostgreSQL schema and drop it afterwards, so existing data is not touched.
 
 ## Deploy
 
@@ -92,6 +98,11 @@ Create `/etc/reto-api.env` with mode `600`, using the same keys as `.env.sample`
 ```
 JWT_SECRET=<generated secret>
 JWT_TTL_MINUTES=60
+POSTGRES_HOST=<db host>
+POSTGRES_PORT=5432
+POSTGRES_DB=estancias
+POSTGRES_USER=estancias_user
+POSTGRES_PASSWORD=<db password>
 BOOTSTRAP_ADMIN_EMAIL=admin@example.com
 BOOTSTRAP_ADMIN_PASSWORD=<strong password>
 ```
@@ -128,8 +139,9 @@ Put a reverse proxy (nginx, Caddy) in front of `127.0.0.1:8000` and terminate TL
 
 ### Deployment constraints
 
-- **Run a single worker.** Each worker process has its own in-memory state, so `--workers N` with N > 1 gives inconsistent data and token revocation.
-- **Data does not survive restarts.** Every restart empties employees and attendance. Only the bootstrap employee is recreated.
+- **Run a single worker.** Token revocation is in memory per process, so `--workers N` with N > 1 gives inconsistent logout behavior (and inconsistent data without PostgreSQL).
+- **Without `POSTGRES_DB`, data does not survive restarts.** Every restart empties employees and attendance.
+- **Logout revocations are in memory.** A restart makes revoked tokens valid again until they expire.
 - **Rotating `JWT_SECRET` invalidates all issued tokens.**
 
 ### Updating

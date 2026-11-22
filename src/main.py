@@ -3,15 +3,26 @@
 Environment variables:
   JWT_SECRET                  required, signing key for access tokens
   JWT_TTL_MINUTES             optional, default 60
-  BOOTSTRAP_ADMIN_EMAIL       optional, seeds a first employee (in-memory storage starts empty)
+  POSTGRES_DB                 optional, database name. When set, employees and attendance are
+                              stored in PostgreSQL. Without it they are kept in memory and lost
+                              on restart. Same variable names as ../db/.env
+  POSTGRES_USER               required when POSTGRES_DB is set
+  POSTGRES_PASSWORD           required when POSTGRES_DB is set
+  POSTGRES_HOST               optional, default localhost
+  POSTGRES_PORT               optional, default 5432
+  DB_POOL_MAX_SIZE            optional, default 10
+  BOOTSTRAP_ADMIN_EMAIL       optional, creates a first employee if that email does not exist yet
   BOOTSTRAP_ADMIN_PASSWORD    required when BOOTSTRAP_ADMIN_EMAIL is set
   BOOTSTRAP_ADMIN_ROLE_ID     optional, default 1
   BOOTSTRAP_SUBSIDIARY_ID     optional, default 1
 """
 import os
+from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from fastapi import FastAPI
+from psycopg.conninfo import make_conninfo
+from psycopg_pool import ConnectionPool
 
 from src.application.attendance.list.list_usecase import ListAttendanceUseCase
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
@@ -30,6 +41,12 @@ from src.infrastructure.repository.memory_attendance_repository import (
 )
 from src.infrastructure.repository.memory_employee_repository import (
     MemoryEmployeeRepository,
+)
+from src.infrastructure.repository.postgres_attendance_repository import (
+    PostgresAttendanceRepository,
+)
+from src.infrastructure.repository.postgres_employee_repository import (
+    PostgresEmployeeRepository,
 )
 from src.infrastructure.routes.attendance import build_attendance_router
 from src.infrastructure.routes.employee import build_employee_router
@@ -51,8 +68,30 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
 
     clock = SystemClock()
     hasher = BcryptPasswordHasher()
-    employees = MemoryEmployeeRepository()
-    attendances = MemoryAttendanceRepository()
+    pool: ConnectionPool | None = None
+    database = env.get("POSTGRES_DB")
+    if database:
+        user, password = env.get("POSTGRES_USER"), env.get("POSTGRES_PASSWORD")
+        if not user or not password:
+            raise RuntimeError("POSTGRES_USER and POSTGRES_PASSWORD are required with POSTGRES_DB")
+        pool = ConnectionPool(
+            make_conninfo(
+                host=env.get("POSTGRES_HOST", "localhost"),
+                port=env.get("POSTGRES_PORT", "5432"),
+                dbname=database,
+                user=user,
+                password=password,
+            ),
+            min_size=1,
+            max_size=int(env.get("DB_POOL_MAX_SIZE", "10")),
+            open=False,
+        )
+        pool.open(wait=True, timeout=10)  # fail fast when the database is unreachable
+        employees = PostgresEmployeeRepository(pool)
+        attendances = PostgresAttendanceRepository(pool)
+    else:
+        employees = MemoryEmployeeRepository()
+        attendances = MemoryAttendanceRepository()
     revoked_tokens = MemoryRevokedTokenCache(clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
 
@@ -61,15 +100,16 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         admin_password = env.get("BOOTSTRAP_ADMIN_PASSWORD")
         if not admin_password:
             raise RuntimeError("BOOTSTRAP_ADMIN_PASSWORD is required with BOOTSTRAP_ADMIN_EMAIL")
-        employees.save(
-            Employee(
-                subsidiary_id=int(env.get("BOOTSTRAP_SUBSIDIARY_ID", "1")),
-                role_id=int(env.get("BOOTSTRAP_ADMIN_ROLE_ID", "1")),
-                name="Administrator",
-                email=admin_email,
-                password_hash=hasher.hash(admin_password),
+        if employees.find_by_email(admin_email) is None:
+            employees.save(
+                Employee(
+                    subsidiary_id=int(env.get("BOOTSTRAP_SUBSIDIARY_ID", "1")),
+                    role_id=int(env.get("BOOTSTRAP_ADMIN_ROLE_ID", "1")),
+                    name="Administrator",
+                    email=admin_email,
+                    password_hash=hasher.hash(admin_password),
+                )
             )
-        )
 
     session_controller = SessionController(
         LoginUseCase(employees, hasher, tokens),
@@ -87,7 +127,13 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         ListAttendanceUseCase(employees, attendances, revoked_tokens, clock),
         tokens,
     )
-    app = FastAPI(title="Reto API", version="1")
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        if pool is not None:
+            pool.close()
+
+    app = FastAPI(title="Reto API", version="1", lifespan=lifespan)
     register_error_handlers(app)
     app.include_router(build_session_router(session_controller))
     app.include_router(build_employee_router(employee_controller))
