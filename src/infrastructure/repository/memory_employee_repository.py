@@ -38,3 +38,9 @@ class MemoryEmployeeRepository(EmployeeRepository):
                 for e in self._by_id.values()
                 if e.subsidiary_id == subsidiary_id
             ]
+
+    def list_by_room(self, room_id: int) -> list[Employee]:
+        with self._lock:
+            return [
+                copy.copy(e) for e in self._by_id.values() if e.room_id == room_id
+            ]

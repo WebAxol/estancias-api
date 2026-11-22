@@ -192,3 +192,37 @@ def test_record_attendance_invalid_body(client, payload):
 def test_record_attendance_requires_auth(client):
     res = client.post("/attendance", json={"records": []})
     assert res.status_code == 401
+
+
+def test_list_attendance_is_exhaustive_for_callers_room(client, monkeypatch):
+    original_save = MemoryEmployeeRepository.save
+
+    def save_in_room(self, employee):
+        employee.room_id = 2 if employee.email == "o@x.com" else 1
+        return original_save(self, employee)
+
+    monkeypatch.setattr(MemoryEmployeeRepository, "save", save_in_room)
+    client = TestClient(create_app(ENV), raise_server_exceptions=False)
+    headers = auth(client)
+    a = register_employee(client, headers, "a@x.com")
+    b = register_employee(client, headers, "b@x.com")
+    register_employee(client, headers, "o@x.com")
+    client.post(
+        "/attendance", json={"records": [{"employee_id": a, "status": "LATE"}]}, headers=headers
+    )
+    res = client.get("/attendance", headers=headers)
+    assert res.status_code == 200
+    assert_envelope(res.json(), True)
+    rows = {r["employee"]["id"]: r for r in res.json()["data"]["employees"]}
+    assert set(rows) == {1, a, b}
+    assert [x["status"] for x in rows[a]["attendances"]] == ["LATE"]
+    assert rows[b]["attendances"] == []
+
+
+def test_list_attendance_requires_auth(client):
+    assert client.get("/attendance").status_code == 401
+
+
+def test_list_attendance_caller_without_room_is_forbidden(client):
+    res = client.get("/attendance", headers=auth(client))
+    assert res.status_code == 403

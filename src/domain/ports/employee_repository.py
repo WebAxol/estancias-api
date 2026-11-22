@@ -19,3 +19,7 @@ class EmployeeRepository(ABC):
     @abstractmethod
     def list_by_subsidiary(self, subsidiary_id: int) -> list[Employee]:
         """Return every employee of the subsidiary, or an empty list when there are none."""
+
+    @abstractmethod
+    def list_by_room(self, room_id: int) -> list[Employee]:
+        """Return every employee assigned to the room, or an empty list when there are none."""

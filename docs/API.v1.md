@@ -113,6 +113,15 @@ Responses:
   "registered_at": "2025-01-01T12:00:00+00:00"
 }
 ```
+### GET - List
+`GET /attendance`. Requires authentication. Returns every employee of the caller's room (the caller included) with the entries registered today (UTC date). Employees without an entry are listed with an empty `attendances`.
+
+Responses:
+- 200 `data`: `{ "employees": [{ "employee": Employee, "attendances": [Attendance] }] }`. An employee can have more than one entry in a day, for example `EXITED` plus another.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller has no room.
+- 404 `NOT_FOUND`: the caller no longer exists.
+
 ### POST - Record
 `POST /attendance`. Requires authentication. Records today's attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved.
 

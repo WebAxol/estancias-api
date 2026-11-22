@@ -2,6 +2,11 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
+from src.application.attendance.list.list_command import ListAttendanceCommand
+from src.application.attendance.list.list_usecase import (
+    EmployeeAttendanceSummary,
+    ListAttendanceUseCase,
+)
 from src.application.attendance.record.record_command import (
     AttendanceEntry,
     RecordAttendanceCommand,
@@ -10,6 +15,7 @@ from src.application.attendance.record.record_usecase import RecordAttendanceUse
 from src.application.errors import InvalidCommandError
 from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
 from src.domain.ports.token_issuer import TokenIssuer
+from src.infrastructure.controllers.employee_http import _employee_to_dict
 from src.infrastructure.controllers.http_common import authenticate, respond, success
 
 
@@ -20,6 +26,13 @@ def _attendance_to_dict(attendance: EmployeeAttendance) -> dict[str, Any]:
         "status": attendance.status.value,
         "registered_by": attendance.registered_by,
         "registered_at": attendance.registered_at.isoformat(),
+    }
+
+
+def _summary_to_dict(summary: EmployeeAttendanceSummary) -> dict[str, Any]:
+    return {
+        "employee": _employee_to_dict(summary.employee),
+        "attendances": [_attendance_to_dict(a) for a in summary.attendances],
     }
 
 
@@ -41,8 +54,14 @@ def _parse_entries(body: dict[str, Any]) -> tuple[AttendanceEntry, ...]:
 
 
 class AttendanceController:
-    def __init__(self, record: RecordAttendanceUseCase, tokens: TokenIssuer) -> None:
+    def __init__(
+        self,
+        record: RecordAttendanceUseCase,
+        list_attendance: ListAttendanceUseCase,
+        tokens: TokenIssuer,
+    ) -> None:
         self._record = record
+        self._list = list_attendance
         self._tokens = tokens
 
     def record(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
@@ -56,6 +75,17 @@ class AttendanceController:
                 "attendance recorded",
                 {"attendances": [_attendance_to_dict(a) for a in attendances]},
                 201,
+            )
+
+        return respond(action)
+
+    def list(self, authorization: str | None) -> JSONResponse:
+        def action() -> JSONResponse:
+            session = authenticate(self._tokens, authorization)
+            summaries = self._list.execute(ListAttendanceCommand(session=session))
+            return success(
+                "attendance listed",
+                {"employees": [_summary_to_dict(s) for s in summaries]},
             )
 
         return respond(action)

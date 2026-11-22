@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from fastapi import FastAPI
 
+from src.application.attendance.list.list_usecase import ListAttendanceUseCase
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
@@ -83,6 +84,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
 
     attendance_controller = AttendanceController(
         RecordAttendanceUseCase(employees, attendances, revoked_tokens, clock),
+        ListAttendanceUseCase(employees, attendances, revoked_tokens, clock),
         tokens,
     )
     app = FastAPI(title="Reto API", version="1")

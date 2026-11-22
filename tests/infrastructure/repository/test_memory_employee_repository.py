@@ -31,3 +31,13 @@ def test_returned_objects_are_copies():
     saved = repo.save(new_employee())
     saved.name = "Changed"
     assert repo.find_by_id(saved.id).name == "A"
+
+
+def test_list_by_room_filters():
+    repo = MemoryEmployeeRepository()
+    in_room = new_employee("a@x.com")
+    in_room.assign_room(5)
+    repo.save(in_room)
+    repo.save(new_employee("b@x.com"))
+    assert [e.email for e in repo.list_by_room(5)] == ["a@x.com"]
+    assert repo.list_by_room(6) == []
