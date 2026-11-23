@@ -51,33 +51,41 @@ class PostgresCapacitationRepository(CapacitationRepository):
     def find_by_id(self, capacitation_id: int) -> Capacitation | None:
         with self._pool.connection() as conn:
             row = conn.execute(
-                """
-                SELECT c.id, c.name, c.description,
-                       m.id, m.created_by, m.lastly_updated_by,
-                       m.created_at, m.lastly_updated_at, m.active
-                FROM Capacitation c
-                JOIN RecordMetadata m ON m.id = c.record_meta_id
-                WHERE c.id = %s
-                """,
-                (capacitation_id,),
+                _SELECT + " WHERE c.id = %s", (capacitation_id,)
             ).fetchone()
-        if row is None:
-            return None
-        (id_, name, description, meta_id, created_by, updated_by,
-         created_at, updated_at, active) = row
-        return Capacitation(
-            id=id_,
-            name=name,
-            description=description or "",
-            metadata=RecordMetadata(
-                id=meta_id,
-                created_by=created_by,
-                lastly_updated_by=updated_by,
-                created_at=created_at.replace(tzinfo=timezone.utc),
-                lastly_updated_at=updated_at.replace(tzinfo=timezone.utc),
-                active=active,
-            ),
-        )
+        return None if row is None else _to_capacitation(row)
+
+    def list_all(self) -> list[Capacitation]:
+        with self._pool.connection() as conn:
+            rows = conn.execute(_SELECT + " ORDER BY c.id").fetchall()
+        return [_to_capacitation(row) for row in rows]
+
+
+_SELECT = """
+    SELECT c.id, c.name, c.description,
+           m.id, m.created_by, m.lastly_updated_by,
+           m.created_at, m.lastly_updated_at, m.active
+    FROM Capacitation c
+    JOIN RecordMetadata m ON m.id = c.record_meta_id
+"""
+
+
+def _to_capacitation(row) -> Capacitation:
+    (id_, name, description, meta_id, created_by, updated_by,
+     created_at, updated_at, active) = row
+    return Capacitation(
+        id=id_,
+        name=name,
+        description=description or "",
+        metadata=RecordMetadata(
+            id=meta_id,
+            created_by=created_by,
+            lastly_updated_by=updated_by,
+            created_at=created_at.replace(tzinfo=timezone.utc),
+            lastly_updated_at=updated_at.replace(tzinfo=timezone.utc),
+            active=active,
+        ),
+    )
 
 
 def _to_naive_utc(value: datetime) -> datetime:

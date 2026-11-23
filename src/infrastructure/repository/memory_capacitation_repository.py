@@ -23,3 +23,7 @@ class MemoryCapacitationRepository(CapacitationRepository):
     def find_by_id(self, capacitation_id: int) -> Capacitation | None:
         with self._lock:
             return next((c for c in self._items if c.id == capacitation_id), None)
+
+    def list_all(self) -> list[Capacitation]:
+        with self._lock:
+            return list(self._items)

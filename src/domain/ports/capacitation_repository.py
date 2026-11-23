@@ -11,3 +11,7 @@ class CapacitationRepository(ABC):
     @abstractmethod
     def find_by_id(self, capacitation_id: int) -> Capacitation | None:
         """Return the capacitation with this id, or None when it does not exist."""
+
+    @abstractmethod
+    def list_all(self) -> list[Capacitation]:
+        """Return every capacitation, oldest first, or an empty list when there are none."""

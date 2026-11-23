@@ -84,6 +84,9 @@ class FakeCapacitationRepository(CapacitationRepository):
         self.saved.append(stored)
         return stored
 
+    def list_all(self) -> list[Capacitation]:
+        return list(self.existing.values()) + self.saved
+
 
 class FakeEmployeeCapacitationRepository(EmployeeCapacitationRepository):
     def __init__(self, *assignments: EmployeeCapacitation) -> None:
