@@ -263,3 +263,62 @@ def test_create_capacitation_invalid_body(client, payload):
 def test_create_capacitation_requires_auth(client):
     res = client.post("/capacitation", json={"name": "x", "description": "y"})
     assert res.status_code == 401
+
+
+def _create_capacitation(client):
+    client.post(
+        "/capacitation",
+        json={"name": "Fire safety", "description": "Annual course"},
+        headers=auth(client),
+    )
+
+
+def test_assign_capacitation(client):
+    _create_capacitation(client)
+    me = client.get("/employee", headers=auth(client)).json()["data"]["employees"][0]["id"]
+    res = client.post(
+        "/capacitation/assignment",
+        json={"capacitation_id": 1, "employee_id": me},
+        headers=auth(client),
+    )
+    body = res.json()
+    assert res.status_code == 201
+    assert_envelope(body, True)
+    data = body["data"]["assignment"]
+    assert (data["employee_id"], data["capacitation_id"], data["is_pending"]) == (me, 1, True)
+    assert data["assigned_by"] == me and data["assigned_at"]
+
+
+def test_assign_capacitation_twice_conflicts(client):
+    _create_capacitation(client)
+    me = client.get("/employee", headers=auth(client)).json()["data"]["employees"][0]["id"]
+    payload = {"capacitation_id": 1, "employee_id": me}
+    client.post("/capacitation/assignment", json=payload, headers=auth(client))
+    res = client.post("/capacitation/assignment", json=payload, headers=auth(client))
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "CONFLICT"
+
+
+def test_assign_unknown_capacitation_or_employee(client):
+    _create_capacitation(client)
+    me = client.get("/employee", headers=auth(client)).json()["data"]["employees"][0]["id"]
+    for payload in ({"capacitation_id": 99, "employee_id": me}, {"capacitation_id": 1, "employee_id": 999}):
+        res = client.post("/capacitation/assignment", json=payload, headers=auth(client))
+        assert res.status_code == 404
+        assert res.json()["error"]["code"] == "NOT_FOUND"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"capacitation_id": 1}, {"employee_id": 1}, {"capacitation_id": 0, "employee_id": 1}, {"capacitation_id": "1", "employee_id": 1}],
+)
+def test_assign_capacitation_invalid_body(client, payload):
+    res = client.post("/capacitation/assignment", json=payload, headers=auth(client))
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_assign_capacitation_requires_auth(client):
+    res = client.post("/capacitation/assignment", json={"capacitation_id": 1, "employee_id": 1})
+    assert res.status_code == 401
+

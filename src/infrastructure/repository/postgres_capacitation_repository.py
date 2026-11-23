@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from psycopg_pool import ConnectionPool
 
 from src.domain.models.capacitation import Capacitation
+from src.domain.models.employee import RecordMetadata
 from src.domain.ports.capacitation_repository import CapacitationRepository
 
 
@@ -45,6 +46,37 @@ class PostgresCapacitationRepository(CapacitationRepository):
             ).fetchone()[0]
         return replace(
             capacitation, id=capacitation_id, metadata=replace(meta, id=meta_id)
+        )
+
+    def find_by_id(self, capacitation_id: int) -> Capacitation | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT c.id, c.name, c.description,
+                       m.id, m.created_by, m.lastly_updated_by,
+                       m.created_at, m.lastly_updated_at, m.active
+                FROM Capacitation c
+                JOIN RecordMetadata m ON m.id = c.record_meta_id
+                WHERE c.id = %s
+                """,
+                (capacitation_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        (id_, name, description, meta_id, created_by, updated_by,
+         created_at, updated_at, active) = row
+        return Capacitation(
+            id=id_,
+            name=name,
+            description=description or "",
+            metadata=RecordMetadata(
+                id=meta_id,
+                created_by=created_by,
+                lastly_updated_by=updated_by,
+                created_at=created_at.replace(tzinfo=timezone.utc),
+                lastly_updated_at=updated_at.replace(tzinfo=timezone.utc),
+                active=active,
+            ),
         )
 
 

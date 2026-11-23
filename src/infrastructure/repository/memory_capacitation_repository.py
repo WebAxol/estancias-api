@@ -19,3 +19,7 @@ class MemoryCapacitationRepository(CapacitationRepository):
             self._next_id += 1
             self._items.append(stored)
             return stored
+
+    def find_by_id(self, capacitation_id: int) -> Capacitation | None:
+        with self._lock:
+            return next((c for c in self._items if c.id == capacitation_id), None)

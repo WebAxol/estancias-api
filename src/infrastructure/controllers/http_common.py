@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from src.application.errors import (
     AttendanceAlreadyRecordedError,
     AuthenticationError,
+    CapacitationAlreadyAssignedError,
+    CapacitationNotFoundError,
     EmailAlreadyRegisteredError,
     EmployeeNotFoundError,
     ForbiddenError,
@@ -25,8 +27,10 @@ _ERROR_MAP: tuple[tuple[type[Exception], int, str], ...] = (
     (AuthenticationError, 401, "UNAUTHENTICATED"),
     (ForbiddenError, 403, "FORBIDDEN"),
     (EmployeeNotFoundError, 404, "NOT_FOUND"),
+    (CapacitationNotFoundError, 404, "NOT_FOUND"),
     (AttendanceAlreadyRecordedError, 409, "CONFLICT"),
     (EmailAlreadyRegisteredError, 409, "CONFLICT"),
+    (CapacitationAlreadyAssignedError, 409, "CONFLICT"),
     (DomainError, 400, "INVALID_REQUEST"),
 )
 

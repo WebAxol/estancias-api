@@ -168,3 +168,33 @@ Responses:
 - 400 `INVALID_REQUEST`: malformed body or invalid field.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 404 `NOT_FOUND`: caller no longer exists.
+
+### POST - Assign
+`POST /capacitation/assignment`. Requires authentication. Marks a capacitation as required (pending) for an employee of the caller's subsidiary. `assigned_by` and `assigned_at` come from the caller and the server clock. The caller may assign to themself.
+
+Request body:
+
+| Field             | Type    | Required | Notes     |
+|-------------------|---------|----------|-----------|
+| `capacitation_id` | integer | yes      | Positive. Must exist. |
+| `employee_id`     | integer | yes      | Positive. Must exist and belong to the caller's subsidiary. |
+
+Assignment object:
+```json
+{
+  "id": 8,
+  "employee_id": 12,
+  "capacitation_id": 3,
+  "is_pending": true,
+  "assigned_by": 10,
+  "assigned_at": "2025-01-01T12:00:00+00:00"
+}
+```
+
+Responses:
+- 201 `data`: `{ "assignment": Assignment }`
+- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the employee belongs to another subsidiary.
+- 404 `NOT_FOUND`: the caller, the employee, or the capacitation does not exist.
+- 409 `CONFLICT`: the employee already has this capacitation pending.

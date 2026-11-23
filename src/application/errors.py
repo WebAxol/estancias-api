@@ -24,3 +24,11 @@ class ForbiddenError(ApplicationError):
 
 class AttendanceAlreadyRecordedError(ApplicationError):
     """An employee already has an attendance record for the day."""
+
+
+class CapacitationNotFoundError(ApplicationError):
+    """The referenced capacitation does not exist."""
+
+
+class CapacitationAlreadyAssignedError(ApplicationError):
+    """The employee already has this capacitation pending."""

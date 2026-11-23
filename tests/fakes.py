@@ -5,11 +5,15 @@ from dataclasses import replace
 
 from src.domain.models.capacitation import Capacitation
 from src.domain.models.employee import Employee, RecordMetadata
+from src.domain.models.employee_capacitation import EmployeeCapacitation
 from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
 from src.domain.models.session import IssuedSession, Session
 from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.capacitation_repository import CapacitationRepository
 from src.domain.ports.clock import Clock
+from src.domain.ports.employee_capacitation_repository import (
+    EmployeeCapacitationRepository,
+)
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
@@ -68,11 +72,39 @@ class FakeAttendanceRepository(AttendanceRepository):
 
 
 class FakeCapacitationRepository(CapacitationRepository):
-    def __init__(self) -> None:
+    def __init__(self, *existing: Capacitation) -> None:
+        self.existing = {c.id: c for c in existing}
         self.saved: list[Capacitation] = []
+
+    def find_by_id(self, capacitation_id: int) -> Capacitation | None:
+        return self.existing.get(capacitation_id)
 
     def save(self, capacitation: Capacitation) -> Capacitation:
         stored = replace(capacitation, id=300 + len(self.saved))
+        self.saved.append(stored)
+        return stored
+
+
+class FakeEmployeeCapacitationRepository(EmployeeCapacitationRepository):
+    def __init__(self, *assignments: EmployeeCapacitation) -> None:
+        self.items: list[EmployeeCapacitation] = list(assignments)
+        self.saved: list[EmployeeCapacitation] = []
+
+    def find_pending(self, employee_id, capacitation_id):
+        return next(
+            (
+                a
+                for a in self.items
+                if a.employee_id == employee_id
+                and a.capacitation_id == capacitation_id
+                and a.is_pending
+            ),
+            None,
+        )
+
+    def save(self, assignment: EmployeeCapacitation) -> EmployeeCapacitation:
+        stored = replace(assignment, id=700 + len(self.items))
+        self.items.append(stored)
         self.saved.append(stored)
         return stored
 
@@ -163,3 +195,14 @@ def make_attendance(
     return EmployeeAttendance(
         employee_id=employee_id, status=status, metadata=metadata, **overrides
     )
+
+
+def make_capacitation(id=3, **overrides) -> Capacitation:
+    metadata = RecordMetadata(
+        created_by=10, lastly_updated_by=10, created_at=NOW, lastly_updated_at=NOW
+    )
+    data = dict(
+        name="Fire safety", description="Annual course", metadata=metadata, id=id
+    )
+    data.update(overrides)
+    return Capacitation(**data)

@@ -26,6 +26,9 @@ from psycopg_pool import ConnectionPool
 
 from src.application.attendance.list.list_usecase import ListAttendanceUseCase
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
+from src.application.capacitation.assign.assign_usecase import (
+    AssignCapacitationUseCase,
+)
 from src.application.capacitation.create.create_usecase import (
     CreateCapacitationUseCase,
 )
@@ -46,6 +49,9 @@ from src.infrastructure.repository.memory_attendance_repository import (
 from src.infrastructure.repository.memory_capacitation_repository import (
     MemoryCapacitationRepository,
 )
+from src.infrastructure.repository.memory_employee_capacitation_repository import (
+    MemoryEmployeeCapacitationRepository,
+)
 from src.infrastructure.repository.memory_employee_repository import (
     MemoryEmployeeRepository,
 )
@@ -54,6 +60,9 @@ from src.infrastructure.repository.postgres_attendance_repository import (
 )
 from src.infrastructure.repository.postgres_capacitation_repository import (
     PostgresCapacitationRepository,
+)
+from src.infrastructure.repository.postgres_employee_capacitation_repository import (
+    PostgresEmployeeCapacitationRepository,
 )
 from src.infrastructure.repository.postgres_employee_repository import (
     PostgresEmployeeRepository,
@@ -101,10 +110,12 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         employees = PostgresEmployeeRepository(pool)
         attendances = PostgresAttendanceRepository(pool)
         capacitations = PostgresCapacitationRepository(pool)
+        assignments = PostgresEmployeeCapacitationRepository(pool)
     else:
         employees = MemoryEmployeeRepository()
         attendances = MemoryAttendanceRepository()
         capacitations = MemoryCapacitationRepository()
+        assignments = MemoryEmployeeCapacitationRepository()
     revoked_tokens = MemoryRevokedTokenCache(clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
 
@@ -142,6 +153,9 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     )
     capacitation_controller = CapacitationController(
         CreateCapacitationUseCase(employees, capacitations, revoked_tokens, clock),
+        AssignCapacitationUseCase(
+            employees, capacitations, assignments, revoked_tokens, clock
+        ),
         tokens,
     )
 
