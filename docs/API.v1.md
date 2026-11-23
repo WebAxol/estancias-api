@@ -141,3 +141,30 @@ Responses:
 - 403 `FORBIDDEN`: the caller has no room, or an employee belongs to another subsidiary or room.
 - 404 `NOT_FOUND`: the caller or a listed employee does not exist.
 - 409 `CONFLICT`: an employee already has a non-`EXITED` record today.
+
+## Capacitation
+### Capacitation object
+```json
+{
+  "id": 3,
+  "name": "Fire safety",
+  "description": "Annual fire safety course",
+  "created_by": 10,
+  "created_at": "2025-01-01T12:00:00+00:00"
+}
+```
+### POST - Create
+`POST /capacitation`. Requires authentication. Creates a capacitation. `created_by` and `created_at` come from the caller and the server clock.
+
+Request body:
+
+| Field         | Type   | Required | Notes                          |
+|---------------|--------|----------|--------------------------------|
+| `name`        | string | yes      | Not blank. At most 100 characters. |
+| `description` | string | yes      | Not blank. At most 255 characters. |
+
+Responses:
+- 201 `data`: `{ "capacitation": Capacitation }`
+- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: caller no longer exists.

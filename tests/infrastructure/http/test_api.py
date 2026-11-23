@@ -226,3 +226,40 @@ def test_list_attendance_requires_auth(client):
 def test_list_attendance_caller_without_room_is_forbidden(client):
     res = client.get("/attendance", headers=auth(client))
     assert res.status_code == 403
+
+
+def test_create_capacitation(client):
+    res = client.post(
+        "/capacitation",
+        json={"name": "Fire safety", "description": "Annual course"},
+        headers=auth(client),
+    )
+    body = res.json()
+    assert res.status_code == 201
+    assert_envelope(body, True)
+    data = body["data"]["capacitation"]
+    assert data["id"] == 1
+    assert (data["name"], data["description"]) == ("Fire safety", "Annual course")
+    assert data["created_by"] and data["created_at"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"name": "x"},
+        {"description": "x"},
+        {"name": " ", "description": "x"},
+        {"name": "x" * 101, "description": "x"},
+        {"name": "x", "description": "y" * 256},
+    ],
+)
+def test_create_capacitation_invalid_body(client, payload):
+    res = client.post("/capacitation", json=payload, headers=auth(client))
+    assert res.status_code == 400
+    assert res.json()["error"]["code"] == "INVALID_REQUEST"
+
+
+def test_create_capacitation_requires_auth(client):
+    res = client.post("/capacitation", json={"name": "x", "description": "y"})
+    assert res.status_code == 401

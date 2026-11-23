@@ -3,8 +3,8 @@
 Environment variables:
   JWT_SECRET                  required, signing key for access tokens
   JWT_TTL_MINUTES             optional, default 60
-  POSTGRES_DB                 optional, database name. When set, employees and attendance are
-                              stored in PostgreSQL. Without it they are kept in memory and lost
+  POSTGRES_DB                 optional, database name. When set, employees, attendance and capacitations
+                              are stored in PostgreSQL. Without it they are kept in memory and lost
                               on restart. Same variable names as ../db/.env
   POSTGRES_USER               required when POSTGRES_DB is set
   POSTGRES_PASSWORD           required when POSTGRES_DB is set
@@ -26,6 +26,9 @@ from psycopg_pool import ConnectionPool
 
 from src.application.attendance.list.list_usecase import ListAttendanceUseCase
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
+from src.application.capacitation.create.create_usecase import (
+    CreateCapacitationUseCase,
+)
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.session.login.login_usecase import LoginUseCase
@@ -33,11 +36,15 @@ from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.domain.models.employee import Employee
 from src.infrastructure.clock.system_clock import SystemClock
 from src.infrastructure.controllers.attendance_http import AttendanceController
+from src.infrastructure.controllers.capacitation_http import CapacitationController
 from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
 from src.infrastructure.controllers.session_http import SessionController
 from src.infrastructure.repository.memory_attendance_repository import (
     MemoryAttendanceRepository,
+)
+from src.infrastructure.repository.memory_capacitation_repository import (
+    MemoryCapacitationRepository,
 )
 from src.infrastructure.repository.memory_employee_repository import (
     MemoryEmployeeRepository,
@@ -45,10 +52,14 @@ from src.infrastructure.repository.memory_employee_repository import (
 from src.infrastructure.repository.postgres_attendance_repository import (
     PostgresAttendanceRepository,
 )
+from src.infrastructure.repository.postgres_capacitation_repository import (
+    PostgresCapacitationRepository,
+)
 from src.infrastructure.repository.postgres_employee_repository import (
     PostgresEmployeeRepository,
 )
 from src.infrastructure.routes.attendance import build_attendance_router
+from src.infrastructure.routes.capacitation import build_capacitation_router
 from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.security.bcrypt_password_hasher import BcryptPasswordHasher
@@ -89,9 +100,11 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         pool.open(wait=True, timeout=10)  # fail fast when the database is unreachable
         employees = PostgresEmployeeRepository(pool)
         attendances = PostgresAttendanceRepository(pool)
+        capacitations = PostgresCapacitationRepository(pool)
     else:
         employees = MemoryEmployeeRepository()
         attendances = MemoryAttendanceRepository()
+        capacitations = MemoryCapacitationRepository()
     revoked_tokens = MemoryRevokedTokenCache(clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
 
@@ -127,6 +140,11 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         ListAttendanceUseCase(employees, attendances, revoked_tokens, clock),
         tokens,
     )
+    capacitation_controller = CapacitationController(
+        CreateCapacitationUseCase(employees, capacitations, revoked_tokens, clock),
+        tokens,
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
@@ -138,5 +156,6 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     app.include_router(build_session_router(session_controller))
     app.include_router(build_employee_router(employee_controller))
     app.include_router(build_attendance_router(attendance_controller))
+    app.include_router(build_capacitation_router(capacitation_controller))
     return app
 

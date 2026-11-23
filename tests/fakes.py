@@ -3,10 +3,12 @@ from datetime import datetime, timedelta, timezone
 
 from dataclasses import replace
 
+from src.domain.models.capacitation import Capacitation
 from src.domain.models.employee import Employee, RecordMetadata
 from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
 from src.domain.models.session import IssuedSession, Session
 from src.domain.ports.attendance_repository import AttendanceRepository
+from src.domain.ports.capacitation_repository import CapacitationRepository
 from src.domain.ports.clock import Clock
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.password_hasher import PasswordHasher
@@ -62,6 +64,16 @@ class FakeAttendanceRepository(AttendanceRepository):
             replace(a, id=500 + len(self.items) + i) for i, a in enumerate(attendances)
         ]
         self.items.extend(stored)
+        return stored
+
+
+class FakeCapacitationRepository(CapacitationRepository):
+    def __init__(self) -> None:
+        self.saved: list[Capacitation] = []
+
+    def save(self, capacitation: Capacitation) -> Capacitation:
+        stored = replace(capacitation, id=300 + len(self.saved))
+        self.saved.append(stored)
         return stored
 
 

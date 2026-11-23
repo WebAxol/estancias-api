@@ -20,3 +20,7 @@ class InvalidSessionError(DomainError):
 
 class InvalidTokenError(DomainError):
     """The access token is malformed, has a bad signature, or is expired."""
+
+
+class InvalidCapacitationError(DomainError):
+    pass

@@ -2,7 +2,7 @@
 
 FastAPI service for employee sessions, employee registration and attendance records. Endpoint contracts are in [docs/API.v1.md](docs/API.v1.md) and requirements in [docs/REQUIREMENTS.v1.md](docs/REQUIREMENTS.v1.md).
 
-> **Storage.** With `POSTGRES_DB` set, employees and attendance are stored in the PostgreSQL database from `../db`. Without it they are kept in memory and lost on restart. Revoked tokens (logout) are always kept in memory.
+> **Storage.** With `POSTGRES_DB` set, employees, attendance and capacitations are stored in the PostgreSQL database from `../db`. Without it they are kept in memory and lost on restart. Revoked tokens (logout) are always kept in memory.
 
 ## Requirements
 
