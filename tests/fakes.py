@@ -125,8 +125,22 @@ class FakeIncidentTypeRepository(IncidentTypeRepository):
 
 
 class FakeIncidentRepository(IncidentRepository):
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *existing: Incident,
+        subsidiary_by_employee: dict[int, int] | None = None,
+    ) -> None:
+        """`subsidiary_by_employee` maps an employee id to their subsidiary id."""
+        self.existing: list[Incident] = list(existing)
         self.saved: list[Incident] = []
+        self._subsidiaries = subsidiary_by_employee or {}
+
+    def list_by_subsidiary(self, subsidiary_id: int) -> list[Incident]:
+        return [
+            i
+            for i in self.existing + self.saved
+            if self._subsidiaries.get(i.metadata.created_by) == subsidiary_id
+        ]
 
     def save(self, incident: Incident) -> Incident:
         stored = replace(incident, id=900 + len(self.saved))
@@ -231,3 +245,18 @@ def make_capacitation(id=3, **overrides) -> Capacitation:
     )
     data.update(overrides)
     return Capacitation(**data)
+
+
+def make_incident(id=1, created_by=10, employee_ids=(11,), incident_type_id=2) -> Incident:
+    metadata = RecordMetadata(
+        created_by=created_by,
+        lastly_updated_by=created_by,
+        created_at=NOW,
+        lastly_updated_at=NOW,
+    )
+    return Incident(
+        incident_type_id=incident_type_id,
+        employee_ids=tuple(employee_ids),
+        metadata=metadata,
+        id=id,
+    )
