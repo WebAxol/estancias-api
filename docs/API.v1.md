@@ -198,3 +198,36 @@ Responses:
 - 403 `FORBIDDEN`: the employee belongs to another subsidiary.
 - 404 `NOT_FOUND`: the caller, the employee, or the capacitation does not exist.
 - 409 `CONFLICT`: the employee already has this capacitation pending.
+## Incident
+### Incident object
+```json
+{
+  "id": 4,
+  "incident_type_id": 2,
+  "employee_ids": [11, 12],
+  "registered_by": 10,
+  "registered_at": "2025-01-01T12:00:00+00:00"
+}
+```
+### GET - List
+`GET /incident`. Requires authentication. Returns every incident registered by an employee of the caller's subsidiary, oldest first.
+
+Responses:
+- 200 `data`: `{ "incidents": [Incident] }`. Empty array when there are none.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: the caller no longer exists.
+### POST - Record
+`POST /incident`. Requires authentication. Registers an incident involving one or more employees. `registered_by` and `registered_at` come from the caller and the server clock. The caller may be one of the implicated employees.
+
+Request body:
+| Field              | Type    | Required | Notes |
+|--------------------|---------|----------|-------|
+| `incident_type_id` | integer | yes      | Positive. Must exist. |
+| `employee_ids`     | array of integers | yes | Not empty, no repeated ids. Each must be positive, exist and belong to the caller's subsidiary. |
+
+Responses:
+- 201 `data`: `{ "incident": Incident }`
+- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: an employee belongs to another subsidiary.
+- 404 `NOT_FOUND`: the caller, an employee, or the incident type does not exist.
