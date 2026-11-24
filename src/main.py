@@ -52,8 +52,8 @@ from src.infrastructure.repository.memory_capacitation_repository import (
 from src.infrastructure.repository.memory_employee_capacitation_repository import (
     MemoryEmployeeCapacitationRepository,
 )
-from src.infrastructure.repository.memory_employee_repository import (
-    PostgresEmployeeRepository,
+from src.infrastructure.repository.postgres_employee_repository import (
+    PostgresEmployeeRepository
 )
 from src.infrastructure.repository.postgres_attendance_repository import (
     PostgresAttendanceRepository,
