@@ -24,3 +24,7 @@ class InvalidTokenError(DomainError):
 
 class InvalidCapacitationError(DomainError):
     pass
+
+
+class InvalidIncidentError(DomainError):
+    pass

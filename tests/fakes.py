@@ -7,6 +7,8 @@ from src.domain.models.capacitation import Capacitation
 from src.domain.models.employee import Employee, RecordMetadata
 from src.domain.models.employee_capacitation import EmployeeCapacitation
 from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
+from src.domain.models.incident import Incident
+from src.domain.models.incident_type import IncidentType
 from src.domain.models.session import IssuedSession, Session
 from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.capacitation_repository import CapacitationRepository
@@ -15,6 +17,8 @@ from src.domain.ports.employee_capacitation_repository import (
     EmployeeCapacitationRepository,
 )
 from src.domain.ports.employee_repository import EmployeeRepository
+from src.domain.ports.incident_repository import IncidentRepository
+from src.domain.ports.incident_type_repository import IncidentTypeRepository
 from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
 from src.domain.ports.token_issuer import TokenIssuer
@@ -108,6 +112,24 @@ class FakeEmployeeCapacitationRepository(EmployeeCapacitationRepository):
     def save(self, assignment: EmployeeCapacitation) -> EmployeeCapacitation:
         stored = replace(assignment, id=700 + len(self.items))
         self.items.append(stored)
+        self.saved.append(stored)
+        return stored
+
+
+class FakeIncidentTypeRepository(IncidentTypeRepository):
+    def __init__(self, *existing: IncidentType) -> None:
+        self.existing = {t.id: t for t in existing}
+
+    def find_by_id(self, incident_type_id: int) -> IncidentType | None:
+        return self.existing.get(incident_type_id)
+
+
+class FakeIncidentRepository(IncidentRepository):
+    def __init__(self) -> None:
+        self.saved: list[Incident] = []
+
+    def save(self, incident: Incident) -> Incident:
+        stored = replace(incident, id=900 + len(self.saved))
         self.saved.append(stored)
         return stored
 

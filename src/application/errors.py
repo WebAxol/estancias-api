@@ -32,3 +32,7 @@ class CapacitationNotFoundError(ApplicationError):
 
 class CapacitationAlreadyAssignedError(ApplicationError):
     """The employee already has this capacitation pending."""
+
+
+class IncidentTypeNotFoundError(ApplicationError):
+    """The referenced incident type does not exist."""
