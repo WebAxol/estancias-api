@@ -1,39 +1,41 @@
 from src.application.employee.list.list_command import ListEmployeesCommand
-from src.application.errors import AuthenticationError, EmployeeNotFoundError
-from src.domain.models.employee import Employee
-from src.domain.ports.clock import Clock
+from src.application.errors import SubsidiaryNotFoundError
+from src.domain.models.employee_view import EmployeeFilter, EmployeeView
+from src.domain.models.paging import PageResult
+from src.domain.policies.access_policy import resolve_scope
 from src.domain.ports.employee_repository import EmployeeRepository
-from src.domain.ports.revoked_token_cache import RevokedTokenCache
+from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 
 
 class ListEmployeesUseCase:
     def __init__(
-        self,
-        employees: EmployeeRepository,
-        revoked_tokens: RevokedTokenCache,
-        clock: Clock,
+        self, employees: EmployeeRepository, subsidiaries: SubsidiaryRepository
     ) -> None:
         self._employees = employees
-        self._revoked_tokens = revoked_tokens
-        self._clock = clock
+        self._subsidiaries = subsidiaries
 
-    def execute(self, command: ListEmployeesCommand) -> list[Employee]:
-        """Return the employees of the requested subsidiary (the caller's by default).
+    def execute(self, command: ListEmployeesCommand) -> PageResult[EmployeeView]:
+        """Return one page of the employees the caller may see (requirement 3.2).
 
-        Raises AuthenticationError when the session is expired or revoked, and
-        EmployeeNotFoundError when the caller no longer exists.
+        Raises AccessDeniedError when the caller has no read.employee permission or
+        asks for another site under the local permission, and SubsidiaryNotFoundError
+        when a caller with the global permission asks for a site that does not exist.
         """
-        session = command.session
-        if session.is_expired(self._clock.now()) or self._revoked_tokens.is_revoked(
-            session.token_id
+        scope = resolve_scope(
+            command.principal, "employee", command.subsidiary_id
+        )
+        if (
+            command.subsidiary_id is not None
+            and self._subsidiaries.find_by_id(command.subsidiary_id) is None
         ):
-            raise AuthenticationError("invalid session")
-
-        subsidiary_id = command.subsidiary_id
-        if subsidiary_id is None:
-            caller = self._employees.find_by_id(session.employee_id)
-            if caller is None:
-                raise EmployeeNotFoundError("caller does not exist")
-            subsidiary_id = caller.subsidiary_id
-
-        return self._employees.list_by_subsidiary(subsidiary_id)
+            raise SubsidiaryNotFoundError("subsidiary does not exist")
+        return self._employees.list_views(
+            EmployeeFilter(
+                scope=scope,
+                room_id=command.room_id,
+                personnel_type_id=command.personnel_type_id,
+                role_id=command.role_id,
+                active=command.active,
+            ),
+            command.page,
+        )

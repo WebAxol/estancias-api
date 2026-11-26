@@ -9,6 +9,8 @@ from src.application.employee.password.change.change_command import (
 from src.application.employee.password.change.change_usecase import (
     ChangePasswordUseCase,
 )
+from src.application.employee.get.get_command import GetEmployeeCommand
+from src.application.employee.get.get_usecase import GetEmployeeUseCase
 from src.application.employee.list.list_command import ListEmployeesCommand
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_command import RegisterEmployeeCommand
@@ -75,11 +77,31 @@ def _parse_optional_int(raw: str | None) -> int | str | None:
         return raw
 
 
+def _parse_int_with_default(raw: str | None, default: int) -> int | str:
+    """Return an int when `raw` is one, or default when `raw` is None. Otherwise return it unchanged so the command rejects it."""
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return raw
+
+
+def _parse_bool(raw: str | None) -> bool:
+    """Return True when `raw` is None or 'true', False when 'false'. Default is True."""
+    if raw is None or raw == "true":
+        return True
+    if raw == "false":
+        return False
+    return True  # default for invalid values
+
+
 class EmployeeController:
     def __init__(
         self,
         register: RegisterEmployeeUseCase,
         list_employees: ListEmployeesUseCase,
+        get_employee: GetEmployeeUseCase,
         tokens: TokenIssuer,
         change_password: ChangePasswordUseCase,
         authenticator: AuthenticateUseCase,
@@ -88,6 +110,7 @@ class EmployeeController:
         self._authenticator = authenticator
         self._register = register
         self._list = list_employees
+        self._get = get_employee
         self._tokens = tokens
 
     def register(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
@@ -112,17 +135,46 @@ class EmployeeController:
 
         return respond(action)
 
-    def list(self, authorization: str | None, subsidiary_id: str | None) -> JSONResponse:
+    def list(
+        self,
+        authorization: str | None,
+        subsidiary_id: str | None,
+        room_id: str | None,
+        personnel_type_id: str | None,
+        role_id: str | None,
+        active: str | None,
+        limit: str | None,
+        offset: str | None,
+    ) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate_session(self._tokens, authorization)
+            principal = authenticate(self._authenticator, authorization)
             command = ListEmployeesCommand(
-                session=session, subsidiary_id=_parse_optional_int(subsidiary_id)
+                principal=principal,
+                subsidiary_id=_parse_optional_int(subsidiary_id),
+                room_id=_parse_optional_int(room_id),
+                personnel_type_id=_parse_optional_int(personnel_type_id),
+                role_id=_parse_optional_int(role_id),
+                active=_parse_bool(active),
+                limit=_parse_int_with_default(limit, 200),
+                offset=_parse_int_with_default(offset, 0),
             )
-            employees = self._list.execute(command)
+            result = self._list.execute(command)
             return success(
                 "employees listed",
-                {"employees": [_employee_to_dict(e) for e in employees]},
+                {
+                    "employees": [_view_to_dict(v) for v in result.items],
+                    "total": result.total,
+                },
             )
+
+        return respond(action)
+
+    def get(self, authorization: str | None, employee_id: int) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            command = GetEmployeeCommand(principal=principal, employee_id=employee_id)
+            view = self._get.execute(command)
+            return success("employee retrieved", {"employee": _view_to_dict(view)})
 
         return respond(action)
 

@@ -30,6 +30,7 @@ from src.application.capacitation.assign.assign_usecase import (
 from src.application.capacitation.create.create_usecase import (
     CreateCapacitationUseCase,
 )
+from src.application.employee.get.get_usecase import GetEmployeeUseCase
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.employee.password.change.change_usecase import ChangePasswordUseCase
@@ -150,7 +151,8 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     )
     employee_controller = EmployeeController(
         RegisterEmployeeUseCase(employees, roles, subsidiaries, hasher),
-        ListEmployeesUseCase(employees, revoked_tokens, clock),
+        ListEmployeesUseCase(employees, subsidiaries),
+        GetEmployeeUseCase(employees),
         tokens,
         ChangePasswordUseCase(employees, hasher, revoked_tokens),
         authenticator,
