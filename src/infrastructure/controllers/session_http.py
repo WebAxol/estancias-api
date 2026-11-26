@@ -13,7 +13,6 @@ from src.domain.models.profile import Profile
 from src.domain.ports.token_issuer import TokenIssuer
 from src.infrastructure.controllers.http_common import (
     authenticate,
-    authenticate_session,
     respond,
     success,
 )
@@ -79,8 +78,8 @@ class SessionController:
 
     def logout(self, authorization: str | None) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate_session(self._tokens, authorization)
-            self._logout.execute(LogoutCommand(session=session))
+            principal = authenticate(self._authenticator, authorization)
+            self._logout.execute(LogoutCommand(session=principal.session))
             return success("logout successful")
 
         return respond(action)
