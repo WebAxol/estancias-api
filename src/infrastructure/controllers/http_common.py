@@ -9,13 +9,17 @@ from src.application.errors import (
     AuthenticationError,
     CapacitationAlreadyAssignedError,
     CapacitationNotFoundError,
+    ConflictError,
     EmailAlreadyRegisteredError,
     EmployeeNotFoundError,
     ForbiddenError,
     IncidentTypeNotFoundError,
+    IntegrityRuleError,
     InvalidCommandError,
+    NotFoundError,
+    TooManyAttemptsError,
 )
-from src.domain.errors import DomainError, InvalidTokenError
+from src.domain.errors import AccessDeniedError, DomainError, InvalidTokenError
 from src.domain.models.session import Session
 from src.domain.ports.token_issuer import TokenIssuer
 
@@ -27,6 +31,11 @@ _ERROR_MAP: tuple[tuple[type[Exception], int, str], ...] = (
     (InvalidTokenError, 401, "UNAUTHENTICATED"),
     (AuthenticationError, 401, "UNAUTHENTICATED"),
     (ForbiddenError, 403, "FORBIDDEN"),
+    (AccessDeniedError, 403, "FORBIDDEN"),
+    (TooManyAttemptsError, 429, "TOO_MANY_ATTEMPTS"),
+    (IntegrityRuleError, 400, "INVALID_REQUEST"),
+    (NotFoundError, 404, "NOT_FOUND"),
+    (ConflictError, 409, "CONFLICT"),
     (EmployeeNotFoundError, 404, "NOT_FOUND"),
     (CapacitationNotFoundError, 404, "NOT_FOUND"),
     (IncidentTypeNotFoundError, 404, "NOT_FOUND"),
