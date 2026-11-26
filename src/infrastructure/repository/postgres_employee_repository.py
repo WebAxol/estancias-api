@@ -3,6 +3,7 @@ from psycopg_pool import ConnectionPool
 
 from src.application.errors import EmailAlreadyRegisteredError
 from src.domain.models.employee import Employee
+from src.domain.models.employee_view import EmployeeSessionState
 from src.domain.ports.employee_repository import EmployeeRepository
 
 # The database stores "no room" as the Null room (id 0, see 003-seed-null-defaults.sql).
@@ -67,6 +68,27 @@ class PostgresEmployeeRepository(EmployeeRepository):
 
     def list_by_room(self, room_id: int) -> list[Employee]:
         return self._find_many(f"{_SELECT} WHERE room_id = %s ORDER BY id", (room_id,))
+
+    def find_session_state(self, employee_id: int) -> EmployeeSessionState | None:
+        with self._pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT e.room_id, e.subsidiary_id, e.terminated_at,
+                       (SELECT max(c.changed_at) FROM EmployeeChange c
+                        WHERE c.employee_id = e.id)
+                FROM Employee e WHERE e.id = %s
+                """,
+                (employee_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        room_id, subsidiary_id, terminated_at, last_change_at = row
+        return EmployeeSessionState(
+            room_id=None if room_id in (None, _NO_ROOM) else room_id,
+            subsidiary_id=subsidiary_id,
+            terminated_at=terminated_at,
+            last_change_at=last_change_at,
+        )
 
     def _find_one(self, query: str, params: tuple) -> Employee | None:
         with self._pool.connection() as conn:

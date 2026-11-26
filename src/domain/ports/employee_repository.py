@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
 from src.domain.models.employee import Employee
+from src.domain.models.employee_view import EmployeeSessionState
 
 
 class EmployeeRepository(ABC):
@@ -23,3 +24,8 @@ class EmployeeRepository(ABC):
     @abstractmethod
     def list_by_room(self, room_id: int) -> list[Employee]:
         """Return every employee assigned to the room, or an empty list when there are none."""
+
+    @abstractmethod
+    def find_session_state(self, employee_id: int) -> EmployeeSessionState | None:
+        """Return the current room, site, termination and last change time of the
+        employee, or None when the employee does not exist."""

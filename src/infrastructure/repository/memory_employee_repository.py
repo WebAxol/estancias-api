@@ -2,6 +2,7 @@ import copy
 from threading import Lock
 
 from src.domain.models.employee import Employee
+from src.domain.models.employee_view import EmployeeSessionState
 from src.domain.ports.employee_repository import EmployeeRepository
 
 
@@ -44,3 +45,15 @@ class MemoryEmployeeRepository(EmployeeRepository):
             return [
                 copy.copy(e) for e in self._by_id.values() if e.room_id == room_id
             ]
+
+    def find_session_state(self, employee_id: int) -> EmployeeSessionState | None:
+        with self._lock:
+            found = self._by_id.get(employee_id)
+            if found is None:
+                return None
+            return EmployeeSessionState(
+                room_id=found.room_id,
+                subsidiary_id=found.subsidiary_id,
+                terminated_at=None,
+                last_change_at=None,
+            )

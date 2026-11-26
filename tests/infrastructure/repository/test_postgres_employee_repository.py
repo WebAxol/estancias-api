@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 
 from src.application.errors import EmailAlreadyRegisteredError
@@ -90,3 +92,45 @@ def test_duplicate_email_raises_email_already_registered(repo, clean_pg):
     repo.save(new_employee("a@x.com", s1))
     with pytest.raises(EmailAlreadyRegisteredError):
         repo.save(new_employee("a@x.com", s1))
+
+
+def test_session_state_hire_row_only(repo, clean_pg):
+    s1, _ = subsidiary_ids(clean_pg)
+    rid = room_id(clean_pg)
+    saved = repo.save(new_employee("a@x.com", s1, rid))
+    state = repo.find_session_state(saved.id)
+    assert (state.room_id, state.subsidiary_id, state.terminated_at) == (rid, s1, None)
+    assert state.last_change_at is not None
+
+
+def test_session_state_none_room_and_unknown_id(repo, clean_pg):
+    s1, _ = subsidiary_ids(clean_pg)
+    saved = repo.save(new_employee("a@x.com", s1))
+    assert repo.find_session_state(saved.id).room_id is None
+    assert repo.find_session_state(9999) is None
+
+
+def test_session_state_after_transfer_and_termination(repo, clean_pg):
+    s1, s2 = subsidiary_ids(clean_pg)
+    saved = repo.save(new_employee("a@x.com", s1))
+    hired = repo.find_session_state(saved.id).last_change_at
+    with clean_pg.connection() as conn:
+        conn.execute(
+            "UPDATE EmployeeChange SET changed_at = changed_at - interval '1 day' "
+            "WHERE employee_id = %s",
+            (saved.id,),
+        )
+        conn.execute(
+            "UPDATE Employee SET subsidiary_id = %s WHERE id = %s", (s2, saved.id)
+        )
+    moved = repo.find_session_state(saved.id)
+    assert moved.subsidiary_id == s2 and moved.terminated_at is None
+    assert moved.last_change_at > hired - timedelta(days=1)
+    with clean_pg.connection() as conn:
+        conn.execute(
+            "UPDATE Employee SET terminated_at = CURRENT_DATE WHERE id = %s",
+            (saved.id,),
+        )
+    ended = repo.find_session_state(saved.id)
+    assert ended.terminated_at is not None
+    assert ended.last_change_at >= moved.last_change_at

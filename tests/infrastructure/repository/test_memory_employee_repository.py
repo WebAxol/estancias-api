@@ -41,3 +41,16 @@ def test_list_by_room_filters():
     repo.save(new_employee("b@x.com"))
     assert [e.email for e in repo.list_by_room(5)] == ["a@x.com"]
     assert repo.list_by_room(6) == []
+
+
+def test_find_session_state():
+    from src.domain.models.employee import Employee
+    from src.infrastructure.repository.memory_employee_repository import (
+        MemoryEmployeeRepository,
+    )
+
+    repo = MemoryEmployeeRepository()
+    saved = repo.save(Employee(subsidiary_id=1, role_id=1, name="A", email="a@x.com", password_hash="h", room_id=3))
+    state = repo.find_session_state(saved.id)
+    assert (state.room_id, state.subsidiary_id, state.terminated_at) == (3, 1, None)
+    assert repo.find_session_state(999) is None

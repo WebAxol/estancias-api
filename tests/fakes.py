@@ -18,6 +18,7 @@ from src.domain.ports.clock import Clock
 from src.domain.ports.employee_capacitation_repository import (
     EmployeeCapacitationRepository,
 )
+from src.domain.models.employee_view import EmployeeSessionState
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
@@ -33,9 +34,24 @@ class FakeEmployeeRepository(EmployeeRepository):
     def __init__(self, *employees: Employee) -> None:
         self._by_email = {e.email: e for e in employees}
         self.saved: list[Employee] = []
+        self.session_states: dict[int, EmployeeSessionState] = {}
 
     def find_by_email(self, email: str) -> Employee | None:
         return self._by_email.get(email)
+
+    def find_session_state(self, employee_id: int) -> EmployeeSessionState | None:
+        """Explicit state set by a test, else derived from the stored employee."""
+        if employee_id in self.session_states:
+            return self.session_states[employee_id]
+        found = self.find_by_id(employee_id)
+        if found is None:
+            return None
+        return EmployeeSessionState(
+            room_id=found.room_id,
+            subsidiary_id=found.subsidiary_id,
+            terminated_at=None,
+            last_change_at=None,
+        )
 
     def find_by_id(self, employee_id: int) -> Employee | None:
         return next(
