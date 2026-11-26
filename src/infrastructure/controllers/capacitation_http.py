@@ -17,7 +17,7 @@ from src.application.capacitation.create.create_usecase import (
 from src.domain.models.capacitation import Capacitation
 from src.domain.models.employee_capacitation import EmployeeCapacitation
 from src.domain.ports.token_issuer import TokenIssuer
-from src.infrastructure.controllers.http_common import authenticate, respond, success
+from src.infrastructure.controllers.http_common import authenticate_session, respond, success
 
 
 def _capacitation_to_dict(capacitation: Capacitation) -> dict[str, Any]:
@@ -54,7 +54,7 @@ class CapacitationController:
 
     def create(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             command = CreateCapacitationCommand(
                 session=session,
                 name=body.get("name"),
@@ -71,7 +71,7 @@ class CapacitationController:
 
     def assign(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             command = AssignCapacitationCommand(
                 session=session,
                 capacitation_id=body.get("capacitation_id"),

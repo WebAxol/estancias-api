@@ -20,6 +20,13 @@ from src.application.errors import (
     TooManyAttemptsError,
 )
 from src.domain.errors import AccessDeniedError, DomainError, InvalidTokenError
+from src.application.session.authenticate.authenticate_command import (
+    AuthenticateCommand,
+)
+from src.application.session.authenticate.authenticate_usecase import (
+    AuthenticateUseCase,
+)
+from src.domain.models.principal import Principal
 from src.domain.models.session import Session
 from src.domain.ports.token_issuer import TokenIssuer
 
@@ -70,12 +77,31 @@ def respond(action: Callable[[], JSONResponse]) -> JSONResponse:
         return failure("internal server error", "INTERNAL_ERROR", 500)
 
 
-def authenticate(tokens: TokenIssuer, authorization: str | None) -> Session:
-    """Build the caller's Session from an `Authorization: Bearer <jwt>` header.
+def bearer_token(authorization: str | None) -> str:
+    """Extract the token from an `Authorization: Bearer <jwt>` header.
 
-    Raises InvalidTokenError when the header is missing, malformed, or the token is invalid.
+    Raises InvalidTokenError when the header is missing or malformed.
     """
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token.strip():
         raise InvalidTokenError("missing or malformed Authorization header")
-    return tokens.verify(token.strip())
+    return token.strip()
+
+
+def authenticate(use_case: AuthenticateUseCase, authorization: str | None) -> Principal:
+    """Parse the Authorization header and confirm it with AuthenticateUseCase."""
+    token = bearer_token(authorization)
+    return use_case.execute(AuthenticateCommand(access_token=token))
+
+
+def authenticate_session(tokens: TokenIssuer, authorization: str | None) -> Session:
+    """Deprecated: verifies the token only. Controllers move to `authenticate` as
+    their use cases take a Principal; remove this when the last one has moved."""
+    return tokens.verify(bearer_token(authorization))
+
+
+def permission_extra(permission: str) -> dict[str, Any]:
+    """`openapi_extra` for a route: a permission name, "auth" or "public" (R23.5)."""
+    if not permission or not permission.strip():
+        raise ValueError("permission must not be empty")
+    return {"x-permission": permission}

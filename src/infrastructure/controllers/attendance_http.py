@@ -16,7 +16,7 @@ from src.application.errors import InvalidCommandError
 from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
 from src.domain.ports.token_issuer import TokenIssuer
 from src.infrastructure.controllers.employee_http import _employee_to_dict
-from src.infrastructure.controllers.http_common import authenticate, respond, success
+from src.infrastructure.controllers.http_common import authenticate_session, respond, success
 
 
 def _attendance_to_dict(attendance: EmployeeAttendance) -> dict[str, Any]:
@@ -66,7 +66,7 @@ class AttendanceController:
 
     def record(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             command = RecordAttendanceCommand(
                 session=session, entries=_parse_entries(body)
             )
@@ -81,7 +81,7 @@ class AttendanceController:
 
     def list(self, authorization: str | None) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             summaries = self._list.execute(ListAttendanceCommand(session=session))
             return success(
                 "attendance listed",

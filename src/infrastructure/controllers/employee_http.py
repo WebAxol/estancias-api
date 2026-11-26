@@ -8,7 +8,7 @@ from src.application.employee.register.register_command import RegisterEmployeeC
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.domain.models.employee import Employee
 from src.domain.ports.token_issuer import TokenIssuer
-from src.infrastructure.controllers.http_common import authenticate, respond, success
+from src.infrastructure.controllers.http_common import authenticate_session, respond, success
 
 
 def _employee_to_dict(employee: Employee) -> dict[str, Any]:
@@ -46,7 +46,7 @@ class EmployeeController:
 
     def register(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             command = RegisterEmployeeCommand(
                 session=session,
                 name=body.get("name"),
@@ -64,7 +64,7 @@ class EmployeeController:
 
     def list(self, authorization: str | None, subsidiary_id: str | None) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             command = ListEmployeesCommand(
                 session=session, subsidiary_id=_parse_optional_int(subsidiary_id)
             )

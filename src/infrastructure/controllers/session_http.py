@@ -7,7 +7,7 @@ from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_command import LogoutCommand
 from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.domain.ports.token_issuer import TokenIssuer
-from src.infrastructure.controllers.http_common import authenticate, respond, success
+from src.infrastructure.controllers.http_common import authenticate_session, respond, success
 
 
 class SessionController:
@@ -37,7 +37,7 @@ class SessionController:
 
     def logout(self, authorization: str | None) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             self._logout.execute(LogoutCommand(session=session))
             return success("logout successful")
 

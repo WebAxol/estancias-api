@@ -8,7 +8,7 @@ from src.application.incident.record.record_command import RecordIncidentCommand
 from src.application.incident.record.record_usecase import RecordIncidentUseCase
 from src.domain.models.incident import Incident
 from src.domain.ports.token_issuer import TokenIssuer
-from src.infrastructure.controllers.http_common import authenticate, respond, success
+from src.infrastructure.controllers.http_common import authenticate_session, respond, success
 
 
 def _incident_to_dict(incident: Incident) -> dict[str, Any]:
@@ -34,7 +34,7 @@ class IncidentController:
 
     def record(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             command = RecordIncidentCommand(
                 session=session,
                 incident_type_id=body.get("incident_type_id"),
@@ -49,7 +49,7 @@ class IncidentController:
 
     def list(self, authorization: str | None) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
+            session = authenticate_session(self._tokens, authorization)
             incidents = self._list.execute(ListIncidentsCommand(session=session))
             return success(
                 "incidents listed",

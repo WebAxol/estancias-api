@@ -41,3 +41,32 @@ def _run(exc: Exception):
 )
 def test_error_mapping(exc, status, code):
     assert _run(exc) == (status, code)
+
+
+def test_bearer_token_parsing():
+    from src.domain.errors import InvalidTokenError
+    from src.infrastructure.controllers.http_common import bearer_token
+
+    assert bearer_token("Bearer abc") == "abc"
+    assert bearer_token("bearer  abc ") == "abc"
+    for bad in (None, "", "Bearer", "Basic abc", "Bearer   "):
+        with pytest.raises(InvalidTokenError):
+            bearer_token(bad)
+
+
+def test_authenticate_calls_use_case_with_token():
+    from src.infrastructure.controllers.http_common import authenticate
+
+    class Stub:
+        def execute(self, command):
+            return command.access_token
+
+    assert authenticate(Stub(), "Bearer tok") == "tok"
+
+
+def test_permission_extra():
+    from src.infrastructure.controllers.http_common import permission_extra
+
+    assert permission_extra("read.employee.local") == {"x-permission": "read.employee.local"}
+    with pytest.raises(ValueError):
+        permission_extra("")
