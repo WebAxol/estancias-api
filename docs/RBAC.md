@@ -1,6 +1,6 @@
 # Role-Based Access Control (RBAC)
 
-Status: DRAFT v2. Items marked **[OPEN: Qn]** depend on the open questions in section 9.
+Status: DRAFT v3. Items marked **[OPEN: Qn]** depend on the open questions in section 9.
 
 ## 1. Overview
 
@@ -19,7 +19,7 @@ Each permission is a string with three parts:
 | Part       | Values                                                                        |
 |------------|-------------------------------------------------------------------------------|
 | capability | `read`, `write`                                                               |
-| domain     | `attendance`, `capacitation`, `employee_capacitation`, `employee`, `incident` |
+| domain     | `attendance`, `capacitation`, `employee_capacitation`, `employee`, `incident`, `role_alias` |
 | scope      | `local`, `global`                                                             |
 
 Scope:
@@ -64,10 +64,15 @@ Inheritance is a modelling convenience in the diagram. In the database each role
 | `write.capacitation.local`            | Create training courses in the caller's subsidiary. |
 | `write.capacitation.global`           | Create training courses in any subsidiary. **[OPEN: Q2]** |
 | `write.employee_capacitation.local`   | Assign a course to employees of the caller's subsidiary. Required by `capacitation/assign`. |
+| `read.capacitation.local`             | Consult courses of the caller's subsidiary. |
+| `read.capacitation.global`            | Consult courses of all subsidiaries. |
+| `read.employee_capacitation.local`    | Monitor course assignments and progress of the employees of the caller's subsidiary (RF-12). |
+| `read.employee_capacitation.global`   | Monitor course assignments and progress in all subsidiaries. |
+| `write.role_alias.local`              | Add and modify role aliases of the caller's subsidiary (RF-15). |
 
 Changes from v1: `write.capacitation.local` is new. Courses are created per subsidiary, so Coordinador and Responsable do not receive the global permission.
 
-Not defined yet: reading courses (RF-13) **[OPEN: Q3]**, and any permission for "Controlar accesos de coordinadores", which is out of scope until the use case is defined.
+Added in v3 (migration `012-seed-new-permissions.sql`): the five course-reading and alias permissions. An employee reads their own courses (RF-13), and every user reads role aliases, with only a valid token and no permission, like "consultar horario". Not defined yet: any permission for "Controlar accesos de coordinadores", which is out of scope until the use case is defined.
 
 ## 5. Use case to permission mapping
 
@@ -115,6 +120,11 @@ Notes:
 | `write.capacitation.local`          |          | x           | x           |          |
 | `write.capacitation.global`         |          |             |             | x        |
 | `write.employee_capacitation.local` |          | x           | x           |          |
+| `read.capacitation.local`           |          | x           | x           |          |
+| `read.capacitation.global`          |          |             |             | x        |
+| `read.employee_capacitation.local`  |          | x           | x           |          |
+| `read.employee_capacitation.global` |          |             |             | x        |
+| `write.role_alias.local`            |          |             | x           |          |
 
 Assumptions behind this table:
 
@@ -195,6 +205,6 @@ For every protected endpoint:
 |----|----------|
 | Q1 | `write.attendance.local` covers both own check-in/out and group attendance. Domain policies decide which one a caller may do. Is it acceptable that Empleado and Coordinador hold the same permission, with the policy telling them apart by role? |
 | Q2 | Does the Director create courses in any subsidiary (`write.capacitation.global`)? Should Coordinador also create and assign courses? RF-12 says yes, but the diagram is unclear. |
-| Q3 | RF-13 lets employees view their pending courses. Should I add `read.capacitation.local` and `read.employee_capacitation.local` for it? |
+| Q3 | Answered in v3 as an assumption: employees read their own courses with only a token. Coordinador and Responsable get `read.capacitation.local` and `read.employee_capacitation.local` to monitor progress. Confirm. |
 | Q4 | Which capabilities does Responsable lack compared with Coordinador? I assumed only registering incidents. Group attendance, coverage summary and the report are also drawn on the Coordinador side. |
 | Q5 | The Director inherits from Responsable, but local permissions need a subsidiary. I gave the Director global permissions only and no `subsidiary` claim. Is that correct? |
