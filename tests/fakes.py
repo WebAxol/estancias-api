@@ -23,6 +23,7 @@ from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
 from src.domain.ports.password_hasher import PasswordHasher
+from src.domain.ports.login_attempt_repository import LoginAttemptRepository
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
 from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.token_issuer import TokenIssuer
@@ -179,6 +180,22 @@ class FakePasswordHasher(PasswordHasher):
 
     def hash(self, plain_password: str) -> str:
         return f"hashed:{plain_password}"
+
+
+class FakeLoginAttemptRepository(LoginAttemptRepository):
+    def __init__(self) -> None:
+        self.attempts: list[tuple[str, datetime, bool]] = []
+
+    def record(self, email: str, at: datetime, succeeded: bool) -> None:
+        self.attempts.append((email.lower(), at, succeeded))
+
+    def recent_failures(self, email: str, since: datetime) -> int:
+        mine = [a for a in self.attempts if a[0] == email.lower()]
+        last_ok = max((a[1] for a in mine if a[2]), default=None)
+        return sum(
+            1 for _, at, ok in mine
+            if not ok and at > since and (last_ok is None or at > last_ok)
+        )
 
 
 class FakeClock(Clock):
