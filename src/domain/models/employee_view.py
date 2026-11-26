@@ -1,6 +1,9 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from src.domain.models.employee import Employee
+from src.domain.models.role_name import RoleName
+
 
 @dataclass(frozen=True)
 class EmployeeSessionState:
@@ -14,3 +17,13 @@ class EmployeeSessionState:
     subsidiary_id: int | None
     terminated_at: date | None
     last_change_at: datetime | None
+
+
+@dataclass(frozen=True)
+class EmployeeView:
+    """Read model for every employee response (never carries the password hash)."""
+
+    employee: Employee
+    role_name: RoleName
+    role_alias: str | None
+    personnel_type_name: str
