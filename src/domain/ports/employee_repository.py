@@ -29,3 +29,7 @@ class EmployeeRepository(ABC):
     def find_session_state(self, employee_id: int) -> EmployeeSessionState | None:
         """Return the current room, site, termination and last change time of the
         employee, or None when the employee does not exist."""
+
+    @abstractmethod
+    def update_password(self, employee_id: int, password_hash: str) -> None:
+        """Replace the stored password hash of the employee."""

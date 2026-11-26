@@ -349,3 +349,34 @@ def test_get_session_returns_profile(client):
 
 def test_get_session_without_token_is_401(client):
     assert client.get("/session").status_code == 401
+
+
+def test_change_password_revokes_token_and_new_password_logs_in(client):
+    headers = auth(client)
+    res = client.put(
+        "/employee/me/password",
+        headers=headers,
+        json={"current_password": "admin-pass", "new_password": "brand-new-pass"},
+    )
+    assert res.status_code == 200
+    assert_envelope(res.json(), True)
+    assert client.get("/session", headers=headers).status_code == 401
+    assert login(client, password="admin-pass").status_code == 401
+    assert login(client, password="brand-new-pass").status_code == 200
+
+
+def test_change_password_wrong_current_or_short_new(client):
+    headers = auth(client)
+    wrong = client.put(
+        "/employee/me/password",
+        headers=headers,
+        json={"current_password": "nope-nope", "new_password": "brand-new-pass"},
+    )
+    assert wrong.status_code == 401
+    short = client.put(
+        "/employee/me/password",
+        headers=headers,
+        json={"current_password": "admin-pass", "new_password": "short"},
+    )
+    assert short.status_code == 400
+    assert client.get("/session", headers=headers).status_code == 200

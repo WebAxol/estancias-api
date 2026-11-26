@@ -32,6 +32,7 @@ from src.application.capacitation.create.create_usecase import (
 )
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
+from src.application.employee.password.change.change_usecase import ChangePasswordUseCase
 from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.application.session.profile.profile_usecase import ProfileUseCase
@@ -125,6 +126,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
                 )
             )
 
+    authenticator = AuthenticateUseCase(tokens, revoked_tokens, employees, clock)
     session_controller = SessionController(
         LoginUseCase(
             employees,
@@ -138,13 +140,15 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         ),
         LogoutUseCase(revoked_tokens),
         ProfileUseCase(employees),
-        AuthenticateUseCase(tokens, revoked_tokens, employees, clock),
+        authenticator,
         tokens,
     )
     employee_controller = EmployeeController(
         RegisterEmployeeUseCase(employees, hasher, revoked_tokens, clock),
         ListEmployeesUseCase(employees, revoked_tokens, clock),
         tokens,
+        ChangePasswordUseCase(employees, hasher, revoked_tokens),
+        authenticator,
     )
 
     attendance_controller = AttendanceController(

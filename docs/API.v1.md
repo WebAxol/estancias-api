@@ -110,6 +110,18 @@ Responses:
 - 404 `NOT_FOUND`: caller no longer exists.
 - 409 `CONFLICT`: email already registered.
 
+### PUT - Change password
+`PUT /employee/me/password`. Requires authentication (`x-permission: auth`). Changes the caller's own password and revokes the token used, so the caller logs in again.
+Request body:
+| Field              | Type   | Required | Notes                         |
+|--------------------|--------|----------|-------------------------------|
+| `current_password` | string | yes      | Must match the stored password. |
+| `new_password`     | string | yes      | At least 8 characters.        |
+Responses:
+- 200: no `data`.
+- 400 `INVALID_REQUEST`: missing field or `new_password` shorter than 8 characters.
+- 401 `UNAUTHENTICATED`: missing, invalid, expired or revoked token, or `current_password` is wrong.
+- 404 `NOT_FOUND`: caller no longer exists.
 ## Attendance
 ### Attendance object
 ```json

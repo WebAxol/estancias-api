@@ -134,3 +134,9 @@ def test_session_state_after_transfer_and_termination(repo, clean_pg):
     ended = repo.find_session_state(saved.id)
     assert ended.terminated_at is not None
     assert ended.last_change_at >= moved.last_change_at
+
+
+def test_update_password_replaces_hash(repo):
+    saved = repo.save(new_employee(subsidiary_id=subsidiary_ids(repo._pool)[0]))
+    repo.update_password(saved.id, "new-hash")
+    assert repo.find_by_id(saved.id).password_hash == "new-hash"

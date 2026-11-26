@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Body, Header, Query
 
 from src.infrastructure.controllers.employee_http import EmployeeController
+from src.infrastructure.controllers.http_common import permission_extra
 
 
 def build_employee_router(controller: EmployeeController) -> APIRouter:
@@ -21,5 +22,12 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
         body: dict[str, Any] = Body(...),
     ):
         return controller.register(authorization, body)
+
+    @router.put("/me/password", openapi_extra=permission_extra("auth"))
+    def change_password(
+        authorization: str | None = Header(None),
+        body: dict[str, Any] = Body(...),
+    ):
+        return controller.change_password(authorization, body)
 
     return router

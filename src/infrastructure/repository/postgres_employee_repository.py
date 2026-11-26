@@ -90,6 +90,13 @@ class PostgresEmployeeRepository(EmployeeRepository):
             last_change_at=last_change_at,
         )
 
+    def update_password(self, employee_id: int, password_hash: str) -> None:
+        with self._pool.connection() as conn:
+            conn.execute(
+                "UPDATE Employee SET password_hash = %s WHERE id = %s",
+                (password_hash, employee_id),
+            )
+
     def _find_one(self, query: str, params: tuple) -> Employee | None:
         with self._pool.connection() as conn:
             row = conn.execute(query, params).fetchone()

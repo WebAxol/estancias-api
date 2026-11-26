@@ -2,13 +2,25 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
+from src.application.employee.password.change.change_command import (
+    ChangePasswordCommand,
+)
+from src.application.employee.password.change.change_usecase import (
+    ChangePasswordUseCase,
+)
 from src.application.employee.list.list_command import ListEmployeesCommand
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_command import RegisterEmployeeCommand
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
+from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.employee import Employee
 from src.domain.ports.token_issuer import TokenIssuer
-from src.infrastructure.controllers.http_common import authenticate_session, respond, success
+from src.infrastructure.controllers.http_common import (
+    authenticate,
+    authenticate_session,
+    respond,
+    success,
+)
 
 
 def _employee_to_dict(employee: Employee) -> dict[str, Any]:
@@ -39,7 +51,11 @@ class EmployeeController:
         register: RegisterEmployeeUseCase,
         list_employees: ListEmployeesUseCase,
         tokens: TokenIssuer,
+        change_password: ChangePasswordUseCase,
+        authenticator: AuthenticateUseCase,
     ) -> None:
+        self._change_password = change_password
+        self._authenticator = authenticator
         self._register = register
         self._list = list_employees
         self._tokens = tokens
@@ -73,5 +89,21 @@ class EmployeeController:
                 "employees listed",
                 {"employees": [_employee_to_dict(e) for e in employees]},
             )
+
+        return respond(action)
+
+    def change_password(
+        self, authorization: str | None, body: dict[str, Any]
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            self._change_password.execute(
+                ChangePasswordCommand(
+                    principal=principal,
+                    current_password=body.get("current_password"),
+                    new_password=body.get("new_password"),
+                )
+            )
+            return success("password changed")
 
         return respond(action)

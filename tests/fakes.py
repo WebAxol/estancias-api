@@ -75,6 +75,9 @@ class FakeEmployeeRepository(EmployeeRepository):
         self.saved.append(employee)
         return employee
 
+    def update_password(self, employee_id: int, password_hash: str) -> None:
+        self.find_by_id(employee_id).password_hash = password_hash
+
 
 class FakeAttendanceRepository(AttendanceRepository):
     def __init__(self, *attendances: EmployeeAttendance) -> None:
