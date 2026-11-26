@@ -19,7 +19,12 @@ from src.domain.ports.clock import Clock
 from src.domain.ports.employee_capacitation_repository import (
     EmployeeCapacitationRepository,
 )
-from src.domain.models.employee_view import EmployeeSessionState
+from src.domain.models.employee_view import (
+    EmployeeFilter,
+    EmployeeSessionState,
+    EmployeeView,
+)
+from src.domain.models.paging import Page, PageResult
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
@@ -38,6 +43,9 @@ class FakeEmployeeRepository(EmployeeRepository):
         self._by_email = {e.email: e for e in employees}
         self.saved: list[Employee] = []
         self.session_states: dict[int, EmployeeSessionState] = {}
+        self.updated: list[Employee] = []
+        self.actors: list[int | None] = []
+        self.aliases: dict[tuple[int, int], str] = {}
 
     def find_by_email(self, email: str) -> Employee | None:
         return self._by_email.get(email)
@@ -69,11 +77,61 @@ class FakeEmployeeRepository(EmployeeRepository):
     def list_by_room(self, room_id: int) -> list[Employee]:
         return [e for e in self._by_email.values() if e.room_id == room_id]
 
-    def save(self, employee: Employee) -> Employee:
+    def save(self, employee: Employee, actor_id: int | None = None) -> Employee:
         employee.id = 100 + len(self.saved)
         self._by_email[employee.email] = employee
         self.saved.append(employee)
+        self.actors.append(actor_id)
         return employee
+
+    def update(self, employee: Employee, actor_id: int | None = None) -> None:
+        stale = [k for k, e in self._by_email.items() if e.id == employee.id]
+        for key in stale:
+            del self._by_email[key]
+        self._by_email[employee.email] = employee
+        self.updated.append(employee)
+        self.actors.append(actor_id)
+
+    def find_view(self, employee_id: int) -> EmployeeView | None:
+        found = self.find_by_id(employee_id)
+        if found is None:
+            return None
+        role_name = next(
+            (n for n, rid in ROLE_IDS.items() if rid == found.role_id), RoleName.EMPLOYEE
+        )
+        return EmployeeView(
+            employee=found,
+            role_name=role_name,
+            role_alias=self.aliases.get((found.subsidiary_id, found.role_id)),
+            personnel_type_name=f"type-{found.personnel_type_id}",
+        )
+
+    def list_by_ids(self, employee_ids: list[int]) -> list[Employee]:
+        wanted = set(employee_ids)
+        return sorted(
+            (e for e in self._by_email.values() if e.id in wanted), key=lambda e: e.id
+        )
+
+    def list_views(self, filter: EmployeeFilter, page: Page) -> PageResult[EmployeeView]:
+        scope = filter.scope
+        room_id = scope.room_id if scope.room_id is not None else filter.room_id
+        matches = [
+            e
+            for e in sorted(self._by_email.values(), key=lambda e: e.id)
+            if (scope.subsidiary_id is None or e.subsidiary_id == scope.subsidiary_id)
+            and (room_id is None or e.room_id == room_id)
+            and (filter.personnel_type_id is None
+                 or e.personnel_type_id == filter.personnel_type_id)
+            and (filter.role_id is None or e.role_id == filter.role_id)
+            and (filter.active is None
+                 or (e.terminated_at is None) == filter.active)
+        ]
+        chosen = matches[page.offset:page.offset + page.limit]
+        return PageResult(
+            items=tuple(self.find_view(e.id) for e in chosen),
+            total=len(matches),
+            page=page,
+        )
 
     def update_password(self, employee_id: int, password_hash: str) -> None:
         self.find_by_id(employee_id).password_hash = password_hash

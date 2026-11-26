@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from src.domain.models.access import Scope
 from src.domain.models.employee import Employee
 from src.domain.models.role_name import RoleName
 
@@ -27,3 +28,15 @@ class EmployeeView:
     role_name: RoleName
     role_alias: str | None
     personnel_type_name: str
+
+
+@dataclass(frozen=True)
+class EmployeeFilter:
+    """Filters of an employee listing. `scope` limits the sites the caller may see.
+    `active=True` hides terminated employees, `False` shows only them, None shows both.
+    """
+    scope: Scope
+    room_id: int | None = None
+    personnel_type_id: int | None = None
+    role_id: int | None = None
+    active: bool | None = True

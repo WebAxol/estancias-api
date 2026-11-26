@@ -123,7 +123,8 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
                     name="Administrator",
                     email=admin_email,
                     password_hash=hasher.hash(admin_password),
-                )
+                ),
+                None,
             )
 
     authenticator = AuthenticateUseCase(tokens, revoked_tokens, employees, clock)

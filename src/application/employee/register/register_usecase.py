@@ -55,4 +55,4 @@ class RegisterEmployeeUseCase:
             email=command.email,
             password_hash=self._hasher.hash(command.password),
         )
-        return self._employees.save(employee)
+        return self._employees.save(employee, session.employee_id)

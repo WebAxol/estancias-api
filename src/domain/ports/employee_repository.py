@@ -1,7 +1,12 @@
 from abc import ABC, abstractmethod
 
 from src.domain.models.employee import Employee
-from src.domain.models.employee_view import EmployeeSessionState
+from src.domain.models.employee_view import (
+    EmployeeFilter,
+    EmployeeSessionState,
+    EmployeeView,
+)
+from src.domain.models.paging import Page, PageResult
 
 
 class EmployeeRepository(ABC):
@@ -14,8 +19,31 @@ class EmployeeRepository(ABC):
         """Return the employee with this id, or None when it does not exist."""
 
     @abstractmethod
-    def save(self, employee: Employee) -> Employee:
-        """Persist a new employee and return it with its generated `id` set."""
+    def save(self, employee: Employee, actor_id: int | None) -> Employee:
+        """Persist a new employee and return it with its generated `id` set.
+        `actor_id` is the employee who acts (recorded in the change history), or
+        None for the bootstrap administrator."""
+
+    @abstractmethod
+    def update(self, employee: Employee, actor_id: int | None) -> None:
+        """Write every mutable field of an existing employee (`employee.id` must be set).
+        `actor_id` is recorded in the change history."""
+
+    @abstractmethod
+    def find_view(self, employee_id: int) -> EmployeeView | None:
+        """Return the read model of the employee, or None when it does not exist."""
+
+    @abstractmethod
+    def list_by_ids(self, employee_ids: list[int]) -> list[Employee]:
+        """Return the employees that exist among `employee_ids`, in one query,
+        ordered by id. Unknown ids are left out."""
+
+    @abstractmethod
+    def list_views(
+        self, filter: EmployeeFilter, page: Page
+    ) -> PageResult[EmployeeView]:
+        """Return one page of employees matching the filter, ordered by id,
+        with the total number of matches."""
 
     @abstractmethod
     def list_by_subsidiary(self, subsidiary_id: int) -> list[Employee]:
