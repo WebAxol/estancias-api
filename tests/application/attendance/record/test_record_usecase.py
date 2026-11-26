@@ -132,6 +132,6 @@ def test_expired_session(usecase):
 
 
 def test_revoked_session(usecase, revoked):
-    revoked.revoke("token-1", NOW + timedelta(hours=1))
+    revoked.revoke("token-1", 1, NOW + timedelta(hours=1))
     with pytest.raises(AuthenticationError):
         usecase.execute(command((11, S.ON_TIME)))

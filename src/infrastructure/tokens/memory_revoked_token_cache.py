@@ -13,7 +13,7 @@ class MemoryRevokedTokenCache(RevokedTokenCache):
         self._revoked: dict[str, datetime] = {}
         self._lock = Lock()
 
-    def revoke(self, token_id: str, expires_at: datetime) -> None:
+    def revoke(self, token_id: str, employee_id: int, expires_at: datetime) -> None:
         with self._lock:
             now = self._clock.now()
             self._purge(now)

@@ -214,9 +214,11 @@ class FakeTokenIssuer(TokenIssuer):
 class FakeRevokedTokenCache(RevokedTokenCache):
     def __init__(self) -> None:
         self.revoked: dict[str, datetime] = {}
+        self.revoked_by: dict[str, int] = {}
 
-    def revoke(self, token_id: str, expires_at: datetime) -> None:
+    def revoke(self, token_id: str, employee_id: int, expires_at: datetime) -> None:
         self.revoked[token_id] = expires_at
+        self.revoked_by[token_id] = employee_id
 
     def is_revoked(self, token_id: str) -> bool:
         return token_id in self.revoked

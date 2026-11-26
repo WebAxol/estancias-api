@@ -9,7 +9,7 @@ class RevokedTokenCache(ABC):
     """
 
     @abstractmethod
-    def revoke(self, token_id: str, expires_at: datetime) -> None:
+    def revoke(self, token_id: str, employee_id: int, expires_at: datetime) -> None:
         """Mark the token as revoked until `expires_at`.
 
         Idempotent. Does nothing when `expires_at` is already in the past,

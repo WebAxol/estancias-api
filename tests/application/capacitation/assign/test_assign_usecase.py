@@ -131,7 +131,7 @@ def test_expired_session_is_rejected(usecase, assignments):
 
 
 def test_revoked_session_is_rejected(usecase, revoked, assignments):
-    revoked.revoke("token-1", NOW + timedelta(hours=1))
+    revoked.revoke("token-1", 1, NOW + timedelta(hours=1))
     with pytest.raises(AuthenticationError):
         usecase.execute(command())
     assert assignments.saved == []
