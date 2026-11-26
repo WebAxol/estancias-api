@@ -9,6 +9,8 @@ from src.domain.models.employee_capacitation import EmployeeCapacitation
 from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
 from src.domain.models.incident import Incident
 from src.domain.models.incident_type import IncidentType
+from src.domain.models.principal import Principal
+from src.domain.models.role_name import RoleName
 from src.domain.models.session import IssuedSession, Session
 from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.capacitation_repository import CapacitationRepository
@@ -21,6 +23,7 @@ from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
 from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
+from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.token_issuer import TokenIssuer
 
 NOW = datetime(2025, 1, 1, 12, 0, tzinfo=timezone.utc)
@@ -172,13 +175,16 @@ class FakeClock(Clock):
 
 class FakeTokenIssuer(TokenIssuer):
     def __init__(self) -> None:
-        self.calls: list[tuple[int, int]] = []
+        self.calls: list[TokenClaims] = []
 
-    def issue(self, employee_id: int, role_id: int) -> IssuedSession:
-        self.calls.append((employee_id, role_id))
+    def issue(self, claims: TokenClaims) -> IssuedSession:
+        self.calls.append(claims)
         session = Session(
-            employee_id=employee_id,
-            role_id=role_id,
+            employee_id=claims.employee_id,
+            role_id=claims.role_id,
+            role_name=claims.role_name,
+            subsidiary_id=claims.subsidiary_id,
+            permissions=claims.permissions,
             token_id=f"token-{len(self.calls)}",
             issued_at=NOW,
             expires_at=NOW + timedelta(hours=1),
@@ -217,12 +223,90 @@ def make_session(**overrides) -> Session:
     data = dict(
         employee_id=10,
         role_id=2,
+        role_name=RoleName.COORDINATOR,
+        subsidiary_id=1,
+        permissions=frozenset(),
         token_id="token-1",
         issued_at=NOW,
         expires_at=NOW + timedelta(hours=1),
     )
     data.update(overrides)
     return Session(**data)
+
+
+ROLE_IDS = {
+    RoleName.EMPLOYEE: 1,
+    RoleName.COORDINATOR: 2,
+    RoleName.MANAGER: 3,
+    RoleName.DIRECTOR: 4,
+}
+
+_ATTENDANCE_SELF = {"write.attendance.local"}
+_COURSE_VIEWER_LOCAL = {
+    "write.attendance.local",
+    "read.attendance.local",
+    "read.employee.local",
+    "read.incident.local",
+    "write.capacitation.local",
+    "write.employee_capacitation.local",
+    "read.capacitation.local",
+    "read.employee_capacitation.local",
+}
+
+# Section 3.1 of the api-gap-closure requirements.
+DEFAULT_PERMISSIONS: dict[RoleName, frozenset[str]] = {
+    RoleName.EMPLOYEE: frozenset(_ATTENDANCE_SELF),
+    RoleName.COORDINATOR: frozenset(_COURSE_VIEWER_LOCAL | {"write.incident.local"}),
+    RoleName.MANAGER: frozenset(
+        _COURSE_VIEWER_LOCAL
+        | {
+            "write.employee.local",
+            "write.role_alias.local",
+            "read.report.local",
+            "read.coordinator.local",
+        }
+    ),
+    RoleName.DIRECTOR: frozenset(
+        {
+            "read.attendance.global",
+            "write.employee.global",
+            "read.employee.global",
+            "read.incident.global",
+            "write.capacitation.global",
+            "read.capacitation.global",
+            "read.employee_capacitation.global",
+            "read.report.global",
+            "read.coordinator.global",
+            "read.arco_request.global",
+            "write.arco_request.global",
+        }
+    ),
+}
+
+
+def make_principal(
+    role: RoleName = RoleName.EMPLOYEE,
+    permissions=None,
+    subsidiary_id="default",
+    room_id: int | None = None,
+    **session_overrides,
+) -> Principal:
+    """A Principal with the default permissions of `role` (requirements 3.1).
+
+    The Director has no subsidiary unless one is given explicitly.
+    """
+    if subsidiary_id == "default":
+        subsidiary_id = None if role is RoleName.DIRECTOR else 1
+    session = make_session(
+        role_id=ROLE_IDS[role],
+        role_name=role,
+        subsidiary_id=subsidiary_id,
+        permissions=frozenset(
+            DEFAULT_PERMISSIONS[role] if permissions is None else permissions
+        ),
+        **session_overrides,
+    )
+    return Principal(session=session, room_id=room_id)
 
 
 def make_attendance(

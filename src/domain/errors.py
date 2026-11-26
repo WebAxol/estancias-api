@@ -28,3 +28,7 @@ class InvalidCapacitationError(DomainError):
 
 class InvalidIncidentError(DomainError):
     pass
+
+
+class AccessDeniedError(DomainError):
+    """The caller lacks the permission, or the target is outside their scope."""

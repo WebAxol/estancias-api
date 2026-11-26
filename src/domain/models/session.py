@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from src.domain.errors import InvalidSessionError
+from src.domain.models.role_name import RoleName
 
 
 @dataclass(frozen=True)
@@ -14,6 +15,9 @@ class Session:
 
     employee_id: int
     role_id: int
+    role_name: RoleName
+    subsidiary_id: int | None  # None for the Director
+    permissions: frozenset[str]
     token_id: str
     issued_at: datetime
     expires_at: datetime
