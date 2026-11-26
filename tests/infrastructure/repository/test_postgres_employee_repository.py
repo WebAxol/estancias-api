@@ -284,3 +284,7 @@ def test_save_and_update_translate_integrity_errors(repo, clean_pg):
         repo.update(saved, None)
     with pytest.raises(EmailAlreadyRegisteredError):
         repo.save(new_employee("A@x.com", s1), None)
+def test_find_by_email_ignores_case(repo, clean_pg):
+    s1, _ = subsidiary_ids(clean_pg)
+    saved = repo.save(new_employee("Mixed@X.com", s1), None)
+    assert repo.find_by_email("mixed@x.COM").id == saved.id

@@ -32,6 +32,8 @@ from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.login_attempt_repository import LoginAttemptRepository
 from src.domain.ports.role_repository import RoleRepository
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
+from src.domain.models.subsidiary import Room, Subsidiary
+from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.token_issuer import TokenIssuer
 
@@ -48,7 +50,9 @@ class FakeEmployeeRepository(EmployeeRepository):
         self.aliases: dict[tuple[int, int], str] = {}
 
     def find_by_email(self, email: str) -> Employee | None:
-        return self._by_email.get(email)
+        return next(
+            (e for k, e in self._by_email.items() if k.lower() == email.lower()), None
+        )
 
     def find_session_state(self, employee_id: int) -> EmployeeSessionState | None:
         """Explicit state set by a test, else derived from the stored employee."""
@@ -271,6 +275,19 @@ class FakeRoleRepository(RoleRepository):
     def permissions_for(self, role_id: int) -> frozenset[str]:
         role = self.find_by_id(role_id)
         return DEFAULT_PERMISSIONS[role.name] if role else frozenset()
+class FakeSubsidiaryRepository(SubsidiaryRepository):
+    def __init__(self, subsidiaries=(1, 2), rooms=((1, 1), (2, 2))) -> None:
+        """`subsidiaries` are ids; `rooms` are (room_id, subsidiary_id) pairs."""
+        self._subsidiaries = {i: Subsidiary(i, f"S{i}", "America/Mexico_City") for i in subsidiaries}
+        self._rooms = {r: Room(r, s, f"R{r}") for r, s in rooms}
+
+    def find_by_id(self, subsidiary_id: int) -> Subsidiary | None:
+        return self._subsidiaries.get(subsidiary_id)
+
+    def find_room(self, room_id: int) -> Room | None:
+        return self._rooms.get(room_id)
+
+
 class FakeClock(Clock):
     def __init__(self, now: datetime = NOW) -> None:
         self._now = now

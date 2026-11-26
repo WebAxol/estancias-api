@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any
 
 from fastapi.responses import JSONResponse
@@ -14,6 +15,7 @@ from src.application.employee.register.register_command import RegisterEmployeeC
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.employee import Employee
+from src.domain.models.employee_view import EmployeeView
 from src.domain.ports.token_issuer import TokenIssuer
 from src.infrastructure.controllers.http_common import (
     authenticate,
@@ -33,6 +35,34 @@ def _employee_to_dict(employee: Employee) -> dict[str, Any]:
         "room_id": employee.room_id,
         "schedule_id": employee.schedule_id,
     }
+
+
+def _view_to_dict(view: EmployeeView) -> dict[str, Any]:
+    e = view.employee
+    return {
+        "id": e.id,
+        "name": e.name,
+        "email": e.email,
+        "role_id": e.role_id,
+        "role_name": view.role_name.value,
+        "role_alias": view.role_alias,
+        "personnel_type_id": e.personnel_type_id,
+        "subsidiary_id": e.subsidiary_id,
+        "room_id": e.room_id,
+        "schedule_id": e.schedule_id,
+        "hired_at": e.hired_at.isoformat() if e.hired_at else None,
+        "terminated_at": e.terminated_at.isoformat() if e.terminated_at else None,
+    }
+
+
+def _parse_optional_date(raw: Any) -> date | Any:
+    """Return a date when `raw` is an ISO date string. Otherwise return it unchanged so the command rejects it."""
+    if raw is None or not isinstance(raw, str):
+        return raw
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return raw
 
 
 def _parse_optional_int(raw: str | None) -> int | str | None:
@@ -62,18 +92,22 @@ class EmployeeController:
 
     def register(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate_session(self._tokens, authorization)
+            principal = authenticate(self._authenticator, authorization)
             command = RegisterEmployeeCommand(
-                session=session,
+                principal=principal,
                 name=body.get("name"),
                 email=body.get("email"),
                 password=body.get("password"),
                 role_id=body.get("role_id"),
+                personnel_type_id=body.get("personnel_type_id"),
+                room_id=body.get("room_id"),
+                schedule_id=body.get("schedule_id"),
                 subsidiary_id=body.get("subsidiary_id"),
+                hired_at=_parse_optional_date(body.get("hired_at")),
             )
-            employee = self._register.execute(command)
+            view = self._register.execute(command)
             return success(
-                "employee registered", {"employee": _employee_to_dict(employee)}, 201
+                "employee registered", {"employee": _view_to_dict(view)}, 201
             )
 
         return respond(action)

@@ -92,24 +92,30 @@ Responses:
 - 404 `NOT_FOUND`: caller no longer exists.
 
 ### POST - Register
-`POST /employee`. Requires authentication. Creates an employee.
+`POST /employee`. Requires `write.employee.local` or `write.employee.global` (`x-permission: write.employee.*`). Creates an employee.
+
+Access rule: a Manager can create an Employee or a Coordinator in their own site. A Director can create any role in any site. Employees and Coordinators get 403.
 
 Request body:
-| Field           | Type    | Required | Notes                                              |
-|-----------------|---------|----------|----------------------------------------------------|
-| `name`          | string  | yes      | Not blank.                                         |
-| `email`         | string  | yes      | Must contain `@`. Must be unique.                  |
-| `password`      | string  | yes      | Not empty. Stored hashed (bcrypt).                 |
-| `role_id`       | integer | yes      | Positive.                                          |
-| `subsidiary_id` | integer | no       | Positive. Defaults to the caller's subsidiary.     |
+| Field               | Type    | Required | Notes                                                                 |
+|---------------------|---------|----------|-----------------------------------------------------------------------|
+| `name`              | string  | yes      | Not blank.                                                            |
+| `email`             | string  | yes      | Must contain `@`. Unique, ignoring case.                              |
+| `password`          | string  | yes      | Not empty. Stored hashed (bcrypt).                                    |
+| `role_id`           | integer | yes      | Positive. Must be an existing role.                                   |
+| `personnel_type_id` | integer | yes      | Positive.                                                             |
+| `room_id`           | integer | no       | Positive. Must belong to the target site.                             |
+| `schedule_id`       | integer | no       | Positive.                                                             |
+| `subsidiary_id`     | integer | no       | Positive. Defaults to the caller's site. Required for a Director.     |
+| `hired_at`          | string  | no       | `YYYY-MM-DD`. Defaults to today.                                      |
 
 Responses:
-- 201 `data`: `{ "employee": Employee }`
-- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 201 `data`: `{ "employee": Employee }` with `id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `personnel_type_id`, `subsidiary_id`, `room_id`, `schedule_id`, `hired_at`, `terminated_at`.
+- 400 `INVALID_REQUEST`: malformed body, unknown `role_id`, unknown `personnel_type_id` or `schedule_id`, or `room_id` of another site.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 404 `NOT_FOUND`: caller no longer exists.
+- 403 `FORBIDDEN`: the role or site breaks the assignment rule.
+- 404 `NOT_FOUND`: `subsidiary_id` or `room_id` does not exist.
 - 409 `CONFLICT`: email already registered.
-
 ### PUT - Change password
 `PUT /employee/me/password`. Requires authentication (`x-permission: auth`). Changes the caller's own password and revokes the token used, so the caller logs in again.
 Request body:

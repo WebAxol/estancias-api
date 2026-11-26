@@ -38,7 +38,7 @@ class PostgresEmployeeRepository(EmployeeRepository):
         self._pool = pool
 
     def find_by_email(self, email: str) -> Employee | None:
-        return self._find_one(f"{_SELECT} WHERE e.email = %s", (email,))
+        return self._find_one(f"{_SELECT} WHERE lower(e.email) = lower(%s)", (email,))
 
     def find_by_id(self, employee_id: int) -> Employee | None:
         return self._find_one(f"{_SELECT} WHERE e.id = %s", (employee_id,))

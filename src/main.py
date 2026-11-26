@@ -64,6 +64,9 @@ from src.infrastructure.repository.postgres_login_attempt_repository import (
     PostgresLoginAttemptRepository,
 )
 from src.infrastructure.repository.postgres_role_repository import PostgresRoleRepository
+from src.infrastructure.repository.postgres_subsidiary_repository import (
+    PostgresSubsidiaryRepository,
+)
 from src.infrastructure.security.bcrypt_password_hasher import BcryptPasswordHasher
 from src.infrastructure.tokens.jwt_token_issuer import JwtTokenIssuer
 from src.infrastructure.tokens.postgres_revoked_token_cache import (
@@ -108,6 +111,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     revoked_tokens = PostgresRevokedTokenCache(pool, clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
     roles = PostgresRoleRepository(pool)
+    subsidiaries = PostgresSubsidiaryRepository(pool)
     login_attempts = PostgresLoginAttemptRepository(pool, clock)
 
     admin_email = env.get("BOOTSTRAP_ADMIN_EMAIL")
@@ -145,7 +149,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         tokens,
     )
     employee_controller = EmployeeController(
-        RegisterEmployeeUseCase(employees, hasher, revoked_tokens, clock),
+        RegisterEmployeeUseCase(employees, roles, subsidiaries, hasher),
         ListEmployeesUseCase(employees, revoked_tokens, clock),
         tokens,
         ChangePasswordUseCase(employees, hasher, revoked_tokens),

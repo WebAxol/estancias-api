@@ -16,7 +16,7 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
     ):
         return controller.list(authorization, subsidiary_id)
 
-    @router.post("")
+    @router.post("", openapi_extra=permission_extra("write.employee.*"))
     def register_employee(
         authorization: str | None = Header(None),
         body: dict[str, Any] = Body(...),
