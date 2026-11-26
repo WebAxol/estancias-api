@@ -1,13 +1,11 @@
 """Composition root. Run from the repository root: `uvicorn --factory src.main:create_app`.
 
 Environment variables:
-  JWT_SECRET                  required, signing key for access tokens
+  JWT_SECRET                  required, signing key for access tokens, at least 32 characters
   JWT_TTL_MINUTES             optional, default 60
-  POSTGRES_DB                 optional, database name. When set, employees, attendance and capacitations
-                              are stored in PostgreSQL. Without it they are kept in memory and lost
-                              on restart. Same variable names as ../db/.env
-  POSTGRES_USER               required when POSTGRES_DB is set
-  POSTGRES_PASSWORD           required when POSTGRES_DB is set
+  POSTGRES_DB                 required, database name. Same variable names as ../db/.env
+  POSTGRES_USER               required
+  POSTGRES_PASSWORD           required
   POSTGRES_HOST               optional, default localhost
   POSTGRES_PORT               optional, default 5432
   DB_POOL_MAX_SIZE            optional, default 10
@@ -43,18 +41,6 @@ from src.infrastructure.controllers.capacitation_http import CapacitationControl
 from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
 from src.infrastructure.controllers.session_http import SessionController
-from src.infrastructure.repository.memory_attendance_repository import (
-    MemoryAttendanceRepository,
-)
-from src.infrastructure.repository.memory_capacitation_repository import (
-    MemoryCapacitationRepository,
-)
-from src.infrastructure.repository.memory_employee_capacitation_repository import (
-    MemoryEmployeeCapacitationRepository,
-)
-from src.infrastructure.repository.postgres_employee_repository import (
-    PostgresEmployeeRepository
-)
 from src.infrastructure.repository.postgres_attendance_repository import (
     PostgresAttendanceRepository,
 )
@@ -73,9 +59,12 @@ from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.security.bcrypt_password_hasher import BcryptPasswordHasher
 from src.infrastructure.tokens.jwt_token_issuer import JwtTokenIssuer
-from src.infrastructure.tokens.memory_revoked_token_cache import (
-    MemoryRevokedTokenCache,
+from src.infrastructure.tokens.postgres_revoked_token_cache import (
+    PostgresRevokedTokenCache,
 )
+
+
+MIN_JWT_SECRET_LENGTH = 32
 
 
 def create_app(env: dict[str, str] | None = None) -> FastAPI:
@@ -84,39 +73,32 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     secret = env.get("JWT_SECRET")
     if not secret:
         raise RuntimeError("JWT_SECRET environment variable is required")
+    if len(secret) < MIN_JWT_SECRET_LENGTH:
+        raise RuntimeError(f"JWT_SECRET must have at least {MIN_JWT_SECRET_LENGTH} characters")
     ttl = timedelta(minutes=int(env.get("JWT_TTL_MINUTES", "60")))
-
     clock = SystemClock()
     hasher = BcryptPasswordHasher()
-    pool: ConnectionPool | None = None
-    database = env.get("POSTGRES_DB")
-    if database:
-        user, password = env.get("POSTGRES_USER"), env.get("POSTGRES_PASSWORD")
-        if not user or not password:
-            raise RuntimeError("POSTGRES_USER and POSTGRES_PASSWORD are required with POSTGRES_DB")
-        pool = ConnectionPool(
-            make_conninfo(
-                host=env.get("POSTGRES_HOST", "localhost"),
-                port=env.get("POSTGRES_PORT", "5432"),
-                dbname=database,
-                user=user,
-                password=password,
-            ),
-            min_size=1,
-            max_size=int(env.get("DB_POOL_MAX_SIZE", "10")),
-            open=False,
-        )
-        pool.open(wait=True, timeout=10)  # fail fast when the database is unreachable
-        employees = PostgresEmployeeRepository(pool)
-        attendances = PostgresAttendanceRepository(pool)
-        capacitations = PostgresCapacitationRepository(pool)
-        assignments = PostgresEmployeeCapacitationRepository(pool)
-    else:
-        employees = MemoryEmployeeRepository()
-        attendances = MemoryAttendanceRepository()
-        capacitations = MemoryCapacitationRepository()
-        assignments = MemoryEmployeeCapacitationRepository()
-    revoked_tokens = MemoryRevokedTokenCache(clock)
+    database, user, password = (env.get(k) for k in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"))
+    if not database or not user or not password:
+        raise RuntimeError("POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD are required")
+    pool = ConnectionPool(
+        make_conninfo(
+            host=env.get("POSTGRES_HOST", "localhost"),
+            port=env.get("POSTGRES_PORT", "5432"),
+            dbname=database,
+            user=user,
+            password=password,
+        ),
+        min_size=1,
+        max_size=int(env.get("DB_POOL_MAX_SIZE", "10")),
+        open=False,
+    )
+    pool.open(wait=True, timeout=10)  # fail fast when the database is unreachable
+    employees = PostgresEmployeeRepository(pool)
+    attendances = PostgresAttendanceRepository(pool)
+    capacitations = PostgresCapacitationRepository(pool)
+    assignments = PostgresEmployeeCapacitationRepository(pool)
+    revoked_tokens = PostgresRevokedTokenCache(pool, clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
 
     admin_email = env.get("BOOTSTRAP_ADMIN_EMAIL")
@@ -162,8 +144,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
-        if pool is not None:
-            pool.close()
+        pool.close()
 
     app = FastAPI(title="Reto API", version="1", lifespan=lifespan)
     register_error_handlers(app)

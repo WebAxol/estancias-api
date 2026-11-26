@@ -1,21 +1,18 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from src.infrastructure.repository.memory_employee_repository import (
-    MemoryEmployeeRepository,
-)
 from src.main import create_app
-
-ENV = {
-    "JWT_SECRET": "test-secret",
-    "BOOTSTRAP_ADMIN_EMAIL": "admin@example.com",
-    "BOOTSTRAP_ADMIN_PASSWORD": "admin-pass",
-}
 
 
 @pytest.fixture
-def client():
-    return TestClient(create_app(ENV), raise_server_exceptions=False)
+def client(app_env):
+    with TestClient(create_app(app_env), raise_server_exceptions=False) as test_client:
+        yield test_client
+
+
+def put_in_room(pool, email, room_id):
+    with pool.connection() as conn:
+        conn.execute("UPDATE Employee SET room_id = %s WHERE email = %s", (room_id, email))
 
 
 def login(client, email="admin@example.com", password="admin-pass"):
@@ -127,6 +124,17 @@ def test_create_app_requires_secret():
         create_app({})
 
 
+def test_create_app_rejects_short_secret(app_env):
+    with pytest.raises(RuntimeError, match="32"):
+        create_app({**app_env, "JWT_SECRET": "short"})
+
+
+def test_create_app_requires_postgres(app_env):
+    for key in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"):
+        with pytest.raises(RuntimeError, match="POSTGRES"):
+            create_app({k: v for k, v in app_env.items() if k != key})
+
+
 def register_employee(client, headers, email, subsidiary_id=None):
     body = {"name": "N", "email": email, "password": "p", "role_id": 2}
     if subsidiary_id is not None:
@@ -134,20 +142,15 @@ def register_employee(client, headers, email, subsidiary_id=None):
     return client.post("/employee", json=body, headers=headers).json()["data"]["employee"]["id"]
 
 
-def test_record_attendance_flow(client, monkeypatch):
-    # No endpoint assigns rooms yet, so put every new employee in room 1.
-    original_save = MemoryEmployeeRepository.save
-
-    def save_in_room(self, employee):
-        employee.room_id = 1
-        return original_save(self, employee)
-
-    monkeypatch.setattr(MemoryEmployeeRepository, "save", save_in_room)
-    client = TestClient(create_app(ENV), raise_server_exceptions=False)
+def test_record_attendance_flow(client, pg_pool):
+    # No endpoint assigns rooms yet, so put the employees in room 1 directly.
     headers = auth(client)
+    put_in_room(pg_pool, "admin@example.com", 1)
     a = register_employee(client, headers, "a@x.com")
     b = register_employee(client, headers, "b@x.com")
-    other = register_employee(client, headers, "o@x.com", subsidiary_id=99)
+    other = register_employee(client, headers, "o@x.com", subsidiary_id=2)
+    put_in_room(pg_pool, "a@x.com", 1)
+    put_in_room(pg_pool, "b@x.com", 1)
     payload = {"records": [{"employee_id": a, "status": "ON_TIME"}, {"employee_id": b, "status": "ABSENT"}]}
 
     res = client.post("/attendance", json=payload, headers=headers)
@@ -194,19 +197,15 @@ def test_record_attendance_requires_auth(client):
     assert res.status_code == 401
 
 
-def test_list_attendance_is_exhaustive_for_callers_room(client, monkeypatch):
-    original_save = MemoryEmployeeRepository.save
-
-    def save_in_room(self, employee):
-        employee.room_id = 2 if employee.email == "o@x.com" else 1
-        return original_save(self, employee)
-
-    monkeypatch.setattr(MemoryEmployeeRepository, "save", save_in_room)
-    client = TestClient(create_app(ENV), raise_server_exceptions=False)
+def test_list_attendance_is_exhaustive_for_callers_room(client, pg_pool):
     headers = auth(client)
+    put_in_room(pg_pool, "admin@example.com", 1)
     a = register_employee(client, headers, "a@x.com")
     b = register_employee(client, headers, "b@x.com")
     register_employee(client, headers, "o@x.com")
+    put_in_room(pg_pool, "a@x.com", 1)
+    put_in_room(pg_pool, "b@x.com", 1)
+    put_in_room(pg_pool, "o@x.com", 2)
     client.post(
         "/attendance", json={"records": [{"employee_id": a, "status": "LATE"}]}, headers=headers
     )

@@ -2,7 +2,7 @@
 
 FastAPI service for employee sessions, employee registration and attendance records. Endpoint contracts are in [docs/API.v1.md](docs/API.v1.md) and requirements in [docs/REQUIREMENTS.v1.md](docs/REQUIREMENTS.v1.md).
 
-> **Storage.** With `POSTGRES_DB` set, employees, attendance and capacitations are stored in the PostgreSQL database from `../db`. Without it they are kept in memory and lost on restart. Revoked tokens (logout) are always kept in memory.
+> **Storage.** The API requires the PostgreSQL database from `../db`. Employees, attendance, capacitations and revoked tokens are stored there. There is no in-memory mode.
 
 ## Requirements
 
@@ -25,11 +25,11 @@ The app reads environment variables at startup. Locally they come from `.env` (t
 
 | Variable                   | Required | Default | Description                                                        |
 |----------------------------|----------|---------|--------------------------------------------------------------------|
-| `JWT_SECRET`               | yes      |         | Key used to sign access tokens. The app refuses to start without it. |
+| `JWT_SECRET`               | yes      |         | Key used to sign access tokens, at least 32 characters. The app refuses to start without it. |
 | `JWT_TTL_MINUTES`          | no       | `60`    | Access token lifetime.                                             |
-| `POSTGRES_DB`              | no       |         | Database name. Setting it turns on PostgreSQL storage. Same name as in `../db/.env`. |
-| `POSTGRES_USER`            | with `POSTGRES_DB` |  | Database user. Same as in `../db/.env`.                          |
-| `POSTGRES_PASSWORD`        | with `POSTGRES_DB` |  | Database password. Same as in `../db/.env`.                      |
+| `POSTGRES_DB`              | yes      |         | Database name. Same name as in `../db/.env`.                       |
+| `POSTGRES_USER`            | yes      |         | Database user. Same as in `../db/.env`.                          |
+| `POSTGRES_PASSWORD`        | yes      |         | Database password. Same as in `../db/.env`.                      |
 | `POSTGRES_HOST`            | no       | `localhost` | Database host.                                                |
 | `POSTGRES_PORT`            | no       | `5432`  | Database port. Same as in `../db/.env`.                            |
 | `DB_POOL_MAX_SIZE`         | no       | `10`    | Maximum connections in the pool.                                   |
@@ -50,7 +50,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 cp .env.sample .env
 ```
 
-Edit `.env`: set `JWT_SECRET` and `BOOTSTRAP_ADMIN_PASSWORD`. To use the database, start it first (see `../db/README.md`) and copy `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_PORT` from `../db/.env`. The bootstrap employee needs `BOOTSTRAP_SUBSIDIARY_ID` and `BOOTSTRAP_ADMIN_ROLE_ID` to exist in the database. Loading `../db/seeds/dev-seed.sql` creates subsidiaries 1 and 2. `.env` is git-ignored. Then start the server:
+Edit `.env`: set `JWT_SECRET` (32 characters or more) and `BOOTSTRAP_ADMIN_PASSWORD`. Start the database first (see `../db/README.md`) and copy `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_PORT` from `../db/.env`. The bootstrap employee needs `BOOTSTRAP_SUBSIDIARY_ID` and `BOOTSTRAP_ADMIN_ROLE_ID` to exist in the database. Loading `../db/seeds/dev-seed.sql` creates subsidiaries 1 and 2. `.env` is git-ignored. Then start the server:
 
 ```bash
 uvicorn --factory src.main:create_app --env-file .env --reload --port 8000
@@ -139,9 +139,7 @@ Put a reverse proxy (nginx, Caddy) in front of `127.0.0.1:8000` and terminate TL
 
 ### Deployment constraints
 
-- **Run a single worker.** Token revocation is in memory per process, so `--workers N` with N > 1 gives inconsistent logout behavior (and inconsistent data without PostgreSQL).
-- **Without `POSTGRES_DB`, data does not survive restarts.** Every restart empties employees and attendance.
-- **Logout revocations are in memory.** A restart makes revoked tokens valid again until they expire.
+- **Revoked tokens are stored in PostgreSQL.** Logout survives restarts and is shared by all workers.
 - **Rotating `JWT_SECRET` invalidates all issued tokens.**
 
 ### Updating

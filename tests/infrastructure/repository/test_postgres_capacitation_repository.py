@@ -3,9 +3,16 @@ import pytest
 from src.infrastructure.repository.postgres_capacitation_repository import (
     PostgresCapacitationRepository,
 )
-from tests.infrastructure.repository.test_memory_capacitation_repository import (
-    make_capacitation,
-)
+from src.domain.models.capacitation import Capacitation
+from src.domain.models.employee import RecordMetadata
+from tests.fakes import NOW
+
+
+def make_capacitation(name="Fire safety") -> Capacitation:
+    meta = RecordMetadata(
+        created_by=10, lastly_updated_by=10, created_at=NOW, lastly_updated_at=NOW
+    )
+    return Capacitation(name=name, description="Annual course", metadata=meta)
 
 
 @pytest.fixture
