@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Commit on top-level task completion",
+  "description": "After a top-level task (all its subtasks done) is completed, commit the changes in every affected git repository.",
+  "version": "1",
+  "when": {
+    "type": "postTaskExecution"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Auto-commit hook. Only act if the task that just completed is a top-level task (id like \"1.\" or \"2.\" with no dot-number, i.e. a parent whose subtasks are all completed). If it is a subtask or a parent with unfinished subtasks, do nothing and say so in one line.\n\nOtherwise, for each git repository that has uncommitted changes (check the api repo at /home/gabriel/Escritorio/tec/Semestre5/Moviles/Reto/api and the sibling db repo at /home/gabriel/Escritorio/tec/Semestre5/Moviles/Reto/db; also integration if touched): run `git status --short`, stage only the files changed for this task by name (never `git add -A`, never stage .env or secrets), and commit with a Conventional Commits message such as `feat(<spec-name>): task <id> <short task title>`. Do not push, amend, or use --no-verify. If a pre-commit hook fails, fix the issue and create a new commit. Report each repo and commit hash in one line each."
+  }
+}

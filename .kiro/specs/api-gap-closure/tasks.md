@@ -9,16 +9,16 @@ Conventions for every task:
 
 ## Phase 1. Database and test infrastructure
 
-- [ ] 1. Database changes (repository `db`)
-  - [ ] 1.1 Write migration `db/migrations/014-api-permissions-and-login-throttle.sql`
+- [x] 1. Database changes (repository `db`)
+  - [x] 1.1 Write migration `db/migrations/014-api-permissions-and-login-throttle.sql`
     - Add the six permissions, assign them to Manager and Director, create `LoginAttempt` with its index, add `uq_permission_name`.
     - Apply 001 to 014 on a scratch PostgreSQL and check that it runs from empty and on top of 013.
     - _Requirements: 3.1, 9 (migration 014)_
-  - [ ] 1.2 Write `db/seeds/load-test-seed.sql`
+  - [x] 1.2 Write `db/seeds/load-test-seed.sql`
     - 60 sites named `Load <n>`, 3 to 5 rooms each, about 22 employees per site (emails `@load.example.com`), 30 work days of attendance (85% present, 10% late, 5% absent), seeded random generator, about 15% of rooms below their minimum per day.
     - Add a section to `db/README.md` for migration 014 and this seed.
     - _Requirements: 22.3_
-  - [ ] 1.3 Create the adapter test fixture in `api/tests/conftest.py`
+  - [x] 1.3 Create the adapter test fixture in `api/tests/conftest.py`
     - Session fixture: create database `api_test_<pid>` from `TEST_POSTGRES_DSN`, apply `db/migrations/*.sql` in order, yield a `ConnectionPool`, drop the database at the end. Skip adapter tests when the variable is not set.
     - Per-test fixture that truncates the tables the test touched, so tests do not depend on each other.
     - Add `hypothesis` to `requirements.txt` with a pinned version.
