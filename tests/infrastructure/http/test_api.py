@@ -41,6 +41,22 @@ def test_login_success(client):
     assert body["data"]["access_token"] and body["data"]["expires_at"]
 
 
+def test_login_returns_profile_with_permissions(client):
+    profile = login(client).json()["data"]["profile"]
+    assert profile["email"] == "admin@example.com"
+    assert profile["role_name"] == "Employee"
+    assert profile["permissions"] == ["write.attendance.local"]
+    assert profile["privacy_notice_accepted"] is False
+
+
+def test_login_locks_after_five_failures(client):
+    for _ in range(5):
+        assert login(client, password="wrong").status_code == 401
+    res = login(client)
+    assert res.status_code == 429
+    assert res.json()["error"]["code"] == "TOO_MANY_ATTEMPTS"
+
+
 @pytest.mark.parametrize(
     "payload,status",
     [

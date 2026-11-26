@@ -58,9 +58,10 @@ Request body:
 | `password` | string | yes      | Not empty.                 |
 
 Responses:
-- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string }`
+- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string, "profile": object }`. `profile` has `employee_id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `subsidiary_id`, `subsidiary_name`, `room_id`, `permissions` and `privacy_notice_accepted`.
 - 400 `INVALID_REQUEST`: malformed body or invalid field.
-- 401 `UNAUTHENTICATED`: unknown email or wrong password (same message for both).
+- 401 `UNAUTHENTICATED`: unknown email, wrong password or terminated employee (same message for all).
+- 429 `TOO_MANY_ATTEMPTS`: 5 failed attempts for the email within 15 minutes.
 
 ### DELETE - Logout
 `DELETE /session`. Requires authentication. No body. Revokes the presented token until it expires. A second call with the same token returns 401 because the token is already revoked.

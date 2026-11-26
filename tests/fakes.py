@@ -10,6 +10,7 @@ from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAtte
 from src.domain.models.incident import Incident
 from src.domain.models.incident_type import IncidentType
 from src.domain.models.principal import Principal
+from src.domain.models.role import Role
 from src.domain.models.role_name import RoleName
 from src.domain.models.session import IssuedSession, Session
 from src.domain.ports.attendance_repository import AttendanceRepository
@@ -24,6 +25,7 @@ from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
 from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.login_attempt_repository import LoginAttemptRepository
+from src.domain.ports.role_repository import RoleRepository
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
 from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.token_issuer import TokenIssuer
@@ -198,6 +200,16 @@ class FakeLoginAttemptRepository(LoginAttemptRepository):
         )
 
 
+class FakeRoleRepository(RoleRepository):
+    """Roles 1..4 with the default permissions of requirements 3.1."""
+    def find_by_id(self, role_id: int) -> Role | None:
+        for name, rid in ROLE_IDS.items():
+            if rid == role_id:
+                return Role(id=rid, name=name)
+        return None
+    def permissions_for(self, role_id: int) -> frozenset[str]:
+        role = self.find_by_id(role_id)
+        return DEFAULT_PERMISSIONS[role.name] if role else frozenset()
 class FakeClock(Clock):
     def __init__(self, now: datetime = NOW) -> None:
         self._now = now

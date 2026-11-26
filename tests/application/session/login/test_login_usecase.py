@@ -1,67 +1,108 @@
+from datetime import timedelta
 import pytest
-
-from src.application.errors import AuthenticationError
+from src.application.errors import AuthenticationError, TooManyAttemptsError
 from src.application.session.login.login_command import LoginCommand
 from src.application.session.login.login_usecase import LoginUseCase
+from src.domain.models.employee_view import EmployeeSessionState
+from src.domain.models.role_name import RoleName
 from tests.fakes import (
+    DEFAULT_PERMISSIONS,
+    NOW,
+    FakeClock,
     FakeEmployeeRepository,
+    FakeLoginAttemptRepository,
     FakePasswordHasher,
+    FakeRoleRepository,
     FakeTokenIssuer,
     make_employee,
 )
-
-
 @pytest.fixture
 def hasher():
     return FakePasswordHasher()
-
-
 @pytest.fixture
 def tokens():
     return FakeTokenIssuer()
-
-
 @pytest.fixture
-def usecase(hasher, tokens):
-    employees = FakeEmployeeRepository(make_employee())
-    return LoginUseCase(employees, hasher, tokens)
-
-
-def test_valid_credentials_return_issued_session(usecase, tokens):
+def attempts():
+    return FakeLoginAttemptRepository()
+@pytest.fixture
+def employees():
+    return FakeEmployeeRepository(make_employee(room_id=5))
+@pytest.fixture
+def usecase(employees, hasher, tokens, attempts):
+    return LoginUseCase(
+        employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock()
+    )
+def test_valid_credentials_return_session_and_profile(usecase, tokens, attempts):
     result = usecase.execute(LoginCommand("ana@example.com", "secret"))
-
-    assert result.session.employee_id == 10
-    assert result.session.role_id == 2
-    assert result.access_token == f"jwt-{result.session.token_id}"
-    assert tokens.calls == [(10, 2)]
-
-
-def test_wrong_password_is_rejected_and_no_token_issued(usecase, tokens):
+    issued, profile = result.issued, result.profile
+    assert issued.session.employee_id == 10
+    assert issued.access_token == f"jwt-{issued.session.token_id}"
+    claims = tokens.calls[0]
+    assert (claims.employee_id, claims.role_id) == (10, 2)
+    assert claims.role_name is RoleName.COORDINATOR
+    assert claims.subsidiary_id == 1
+    assert claims.permissions == DEFAULT_PERMISSIONS[RoleName.COORDINATOR]
+    assert profile.name == "Ana" and profile.room_id == 5
+    assert profile.role_name is RoleName.COORDINATOR
+    assert profile.permissions == claims.permissions
+    assert profile.privacy_notice_accepted is False
+    assert attempts.attempts == [("ana@example.com", NOW, True)]
+def test_director_has_no_subsidiary(hasher, tokens, attempts):
+    employees = FakeEmployeeRepository(make_employee(role_id=4, subsidiary_id=3))
+    uc = LoginUseCase(employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock())
+    result = uc.execute(LoginCommand("ana@example.com", "secret"))
+    assert tokens.calls[0].subsidiary_id is None
+    assert result.profile.subsidiary_id is None
+def test_wrong_password_is_rejected_and_recorded(usecase, tokens, attempts):
     with pytest.raises(AuthenticationError):
         usecase.execute(LoginCommand("ana@example.com", "wrong"))
     assert tokens.calls == []
-
-
-def test_unknown_email_is_rejected_and_no_token_issued(usecase, tokens):
+    assert attempts.attempts == [("ana@example.com", NOW, False)]
+def test_unknown_email_is_rejected_recorded_and_checked_against_dummy(
+    usecase, hasher, tokens, attempts
+):
     with pytest.raises(AuthenticationError):
         usecase.execute(LoginCommand("nobody@example.com", "secret"))
     assert tokens.calls == []
-
-
-def test_unknown_email_and_wrong_password_give_same_message(usecase):
-    with pytest.raises(AuthenticationError) as unknown:
-        usecase.execute(LoginCommand("nobody@example.com", "secret"))
+    assert attempts.attempts == [("nobody@example.com", NOW, False)]
+    assert len(hasher.calls) == 1 and hasher.calls[0][1] != "hashed:secret"
+def test_terminated_employee_gets_the_same_error(usecase, employees):
+    employees.session_states[10] = EmployeeSessionState(
+        room_id=None, subsidiary_id=1, terminated_at=NOW.date(), last_change_at=None
+    )
+    with pytest.raises(AuthenticationError) as terminated:
+        usecase.execute(LoginCommand("ana@example.com", "secret"))
     with pytest.raises(AuthenticationError) as wrong:
         usecase.execute(LoginCommand("ana@example.com", "wrong"))
-    assert str(unknown.value) == str(wrong.value)
-
-
-def test_password_is_verified_against_stored_hash(usecase, hasher):
+    assert str(terminated.value) == str(wrong.value)
+def test_lock_after_max_failures_skips_password_check_and_recording(
+    usecase, hasher, attempts
+):
+    for _ in range(5):
+        with pytest.raises(AuthenticationError):
+            usecase.execute(LoginCommand("ana@example.com", "wrong"))
+    calls, recorded = len(hasher.calls), len(attempts.attempts)
+    with pytest.raises(TooManyAttemptsError):
+        usecase.execute(LoginCommand("ana@example.com", "secret"))
+    assert len(hasher.calls) == calls
+    assert len(attempts.attempts) == recorded
+def test_lock_ends_after_the_window(employees, hasher, tokens, attempts):
+    clock = FakeClock()
+    uc = LoginUseCase(employees, FakeRoleRepository(), attempts, hasher, tokens, clock)
+    for _ in range(5):
+        with pytest.raises(AuthenticationError):
+            uc.execute(LoginCommand("ana@example.com", "wrong"))
+    clock._now = NOW + timedelta(minutes=15, seconds=1)
+    assert uc.execute(LoginCommand("ana@example.com", "secret")).issued
+def test_success_resets_the_failure_count(usecase):
+    for _ in range(4):
+        with pytest.raises(AuthenticationError):
+            usecase.execute(LoginCommand("ana@example.com", "wrong"))
     usecase.execute(LoginCommand("ana@example.com", "secret"))
-    assert hasher.calls == [("secret", "hashed:secret")]
-
-
+    with pytest.raises(AuthenticationError):
+        usecase.execute(LoginCommand("ana@example.com", "wrong"))
 def test_each_login_issues_a_new_session(usecase):
     first = usecase.execute(LoginCommand("ana@example.com", "secret"))
     second = usecase.execute(LoginCommand("ana@example.com", "secret"))
-    assert first.session.token_id != second.session.token_id
+    assert first.issued.session.token_id != second.issued.session.token_id

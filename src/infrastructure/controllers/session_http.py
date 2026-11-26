@@ -23,13 +23,27 @@ class SessionController:
             command = LoginCommand(
                 email=body.get("email"), password=body.get("password")
             )
-            issued = self._login.execute(command)
+            result = self._login.execute(command)
+            issued, profile = result.issued, result.profile
             return success(
                 "login successful",
                 {
                     "access_token": issued.access_token,
                     "token_type": "bearer",
                     "expires_at": issued.session.expires_at.isoformat(),
+                    "profile": {
+                        "employee_id": profile.employee_id,
+                        "name": profile.name,
+                        "email": profile.email,
+                        "role_id": profile.role_id,
+                        "role_name": profile.role_name.value,
+                        "role_alias": profile.role_alias,
+                        "subsidiary_id": profile.subsidiary_id,
+                        "subsidiary_name": profile.subsidiary_name,
+                        "room_id": profile.room_id,
+                        "permissions": sorted(profile.permissions),
+                        "privacy_notice_accepted": profile.privacy_notice_accepted,
+                    },
                 },
             )
 

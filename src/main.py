@@ -57,6 +57,10 @@ from src.infrastructure.routes.attendance import build_attendance_router
 from src.infrastructure.routes.capacitation import build_capacitation_router
 from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.session import build_session_router
+from src.infrastructure.repository.postgres_login_attempt_repository import (
+    PostgresLoginAttemptRepository,
+)
+from src.infrastructure.repository.postgres_role_repository import PostgresRoleRepository
 from src.infrastructure.security.bcrypt_password_hasher import BcryptPasswordHasher
 from src.infrastructure.tokens.jwt_token_issuer import JwtTokenIssuer
 from src.infrastructure.tokens.postgres_revoked_token_cache import (
@@ -100,6 +104,8 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     assignments = PostgresEmployeeCapacitationRepository(pool)
     revoked_tokens = PostgresRevokedTokenCache(pool, clock)
     tokens = JwtTokenIssuer(secret, ttl, clock)
+    roles = PostgresRoleRepository(pool)
+    login_attempts = PostgresLoginAttemptRepository(pool, clock)
 
     admin_email = env.get("BOOTSTRAP_ADMIN_EMAIL")
     if admin_email:
@@ -118,7 +124,16 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
             )
 
     session_controller = SessionController(
-        LoginUseCase(employees, hasher, tokens),
+        LoginUseCase(
+            employees,
+            roles,
+            login_attempts,
+            hasher,
+            tokens,
+            clock,
+            max_failures=int(env.get("LOGIN_MAX_FAILURES", "5")),
+            lock_minutes=int(env.get("LOGIN_LOCK_MINUTES", "15")),
+        ),
         LogoutUseCase(revoked_tokens),
         tokens,
     )
