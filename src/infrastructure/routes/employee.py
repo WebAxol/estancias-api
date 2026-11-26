@@ -38,6 +38,14 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
     ):
         return controller.get(authorization, employee_id)
 
+    @router.patch("/{employee_id}", openapi_extra=permission_extra("write.employee.*"))
+    def update_employee(
+        authorization: str | None = Header(None),
+        employee_id: int = ...,
+        body: dict[str, Any] = Body(...),
+    ):
+        return controller.update(authorization, employee_id, body)
+
     @router.post("", openapi_extra=permission_extra("write.employee.*"))
     def register_employee(
         authorization: str | None = Header(None),

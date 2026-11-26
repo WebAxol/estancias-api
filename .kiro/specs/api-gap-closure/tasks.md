@@ -113,7 +113,7 @@ Conventions for every task:
   - [x] 8.1 Update `employee/register`
     - New fields, `require_assignable_role`, room-to-site check, case-insensitive duplicate email. Update the command, use case, controller and tests.
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
-  - [ ] 8.2 Update `employee/list` and add `employee/get`
+  - [x] 8.2 Update `employee/list` and add `employee/get`
     - Scope through `resolve_scope`, filters, pagination, `EmployeeView` serialization. Replace the old behaviour where any caller could list another site.
     - _Requirements: 4.5, 4.6, 4.7, 21.1_
   - [~] 8.3 Add `employee/update` (`PATCH /employee/{id}`)

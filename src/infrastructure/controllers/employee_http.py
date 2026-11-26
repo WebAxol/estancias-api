@@ -13,6 +13,8 @@ from src.application.employee.get.get_command import GetEmployeeCommand
 from src.application.employee.get.get_usecase import GetEmployeeUseCase
 from src.application.employee.list.list_command import ListEmployeesCommand
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
+from src.application.employee.update.update_command import UpdateEmployeeCommand
+from src.application.employee.update.update_usecase import UpdateEmployeeUseCase
 from src.application.employee.register.register_command import RegisterEmployeeCommand
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
@@ -102,6 +104,7 @@ class EmployeeController:
         register: RegisterEmployeeUseCase,
         list_employees: ListEmployeesUseCase,
         get_employee: GetEmployeeUseCase,
+        update_employee: UpdateEmployeeUseCase,
         tokens: TokenIssuer,
         change_password: ChangePasswordUseCase,
         authenticator: AuthenticateUseCase,
@@ -111,6 +114,7 @@ class EmployeeController:
         self._register = register
         self._list = list_employees
         self._get = get_employee
+        self._update = update_employee
         self._tokens = tokens
 
     def register(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
@@ -175,6 +179,26 @@ class EmployeeController:
             command = GetEmployeeCommand(principal=principal, employee_id=employee_id)
             view = self._get.execute(command)
             return success("employee retrieved", {"employee": _view_to_dict(view)})
+
+        return respond(action)
+
+    def update(
+        self, authorization: str | None, employee_id: int, body: dict[str, Any]
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            command = UpdateEmployeeCommand(
+                principal=principal,
+                employee_id=employee_id,
+                name=body.get("name"),
+                personnel_type_id=body.get("personnel_type_id"),
+                room_id=body.get("room_id"),
+                schedule_id=body.get("schedule_id"),
+                role_id=body.get("role_id"),
+                subsidiary_id=body.get("subsidiary_id"),
+            )
+            view = self._update.execute(command)
+            return success("employee updated", {"employee": _view_to_dict(view)})
 
         return respond(action)
 

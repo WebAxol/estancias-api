@@ -29,6 +29,11 @@ class EmployeeView:
     role_alias: str | None
     personnel_type_name: str
 
+    @property
+    def subsidiary_id(self) -> int:
+        """Delegate to employee.subsidiary_id for protocol compliance."""
+        return self.employee.subsidiary_id
+
 
 @dataclass(frozen=True)
 class EmployeeFilter:
