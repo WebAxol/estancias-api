@@ -63,6 +63,13 @@ Responses:
 - 401 `UNAUTHENTICATED`: unknown email, wrong password or terminated employee (same message for all).
 - 429 `TOO_MANY_ATTEMPTS`: 5 failed attempts for the email within 15 minutes.
 
+### GET - Profile
+`GET /session`. Requires authentication (`x-permission: auth`). No body. Returns the caller's profile, the same object as `profile` in the login response.
+
+Responses:
+- 200 `data`: `profile` object with `employee_id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `subsidiary_id`, `subsidiary_name`, `room_id`, `permissions` and `privacy_notice_accepted`.
+- 401 `UNAUTHENTICATED`: missing, invalid, expired or revoked token, terminated employee, or a role, site or room change after the token was issued.
+
 ### DELETE - Logout
 `DELETE /session`. Requires authentication. No body. Revokes the presented token until it expires. A second call with the same token returns 401 because the token is already revoked.
 

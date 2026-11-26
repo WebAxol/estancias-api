@@ -34,6 +34,8 @@ from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_usecase import LogoutUseCase
+from src.application.session.profile.profile_usecase import ProfileUseCase
+from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.employee import Employee
 from src.infrastructure.clock.system_clock import SystemClock
 from src.infrastructure.controllers.attendance_http import AttendanceController
@@ -135,6 +137,8 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
             lock_minutes=int(env.get("LOGIN_LOCK_MINUTES", "15")),
         ),
         LogoutUseCase(revoked_tokens),
+        ProfileUseCase(employees),
+        AuthenticateUseCase(tokens, revoked_tokens, employees, clock),
         tokens,
     )
     employee_controller = EmployeeController(

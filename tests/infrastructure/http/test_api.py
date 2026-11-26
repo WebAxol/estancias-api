@@ -337,3 +337,15 @@ def test_assign_capacitation_requires_auth(client):
     res = client.post("/capacitation/assignment", json={"capacitation_id": 1, "employee_id": 1})
     assert res.status_code == 401
 
+
+
+def test_get_session_returns_profile(client):
+    res = client.get("/session", headers=auth(client))
+    body = res.json()
+    assert res.status_code == 200
+    assert_envelope(body, True)
+    assert body["data"] == login(client).json()["data"]["profile"]
+
+
+def test_get_session_without_token_is_401(client):
+    assert client.get("/session").status_code == 401
