@@ -116,7 +116,7 @@ Conventions for every task:
   - [x] 8.2 Update `employee/list` and add `employee/get`
     - Scope through `resolve_scope`, filters, pagination, `EmployeeView` serialization. Replace the old behaviour where any caller could list another site.
     - _Requirements: 4.5, 4.6, 4.7, 21.1_
-  - [~] 8.3 Add `employee/update` (`PATCH /employee/{id}`)
+  - [x] 8.3 Add `employee/update` (`PATCH /employee/{id}`)
     - Name, personnel type, room, schedule, role, site. `require_manageable`, plus `require_assignable_role` when role or site change. Delete the empty `employee/room/transfer` and `employee/schedule/edit` scaffolds.
     - _Requirements: 4.8_
   - [~] 8.4 Add `employee/terminate` and `employee/reinstate`
