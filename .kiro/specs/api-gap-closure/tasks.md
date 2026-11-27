@@ -206,7 +206,7 @@ Conventions for every task:
   - [x] 17.2 Report use cases
     - `report/turnover` (previous month by default, 24-month cap, `turnover_rate` in the domain) and `report/attendance`, `absences`, `incidents`, `personnel_changes` (92-day cap for attendance and absences), scope through `resolve_scope("report")`.
     - _Requirements: 13.1, 13.2, 13.4, 14.2, 14.4, 14.6_
-  - [ ] 17.3 CSV encoder and `GET /report/{kind}`
+  - [x] 17.3 CSV encoder and `GET /report/{kind}`
     - `controllers/csv_stream.py` (BOM, `\r\n`, formula guard, `Content-Disposition`), `StreamingResponse`, `format=csv` or the JSON envelope, a separate pool of 2 connections for exports. Tests: headers, quoting, injection guard, authorization errors before streaming starts, Coordinator and Employee get 403.
     - _Requirements: 14.1, 14.2, 14.3, 14.5, 14.6_
   - [ ] 17.4 Property tests

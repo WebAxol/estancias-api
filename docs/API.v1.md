@@ -421,6 +421,31 @@ Responses:
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: the caller lacks the permission, or the coordinator belongs to another site than a Manager's.
 - 404 `NOT_FOUND`: the id does not exist or is not an employee with the Coordinator role.
+## Report
+`GET /report/{kind}`. Requires `read.report.local` or `read.report.global` (`x-permission: read.report.*`). A Manager sees their own site, a Director sees every site. A Coordinator or an Employee gets 403.
+`kind` is `turnover`, `attendance`, `absences`, `incidents` or `personnel-changes`.
+Query parameters:
+| Parameter       | Type    | Notes |
+|-----------------|---------|-------|
+| `format`        | string  | `csv` or `json` (default). |
+| `from`, `to`    | date    | `YYYY-MM-DD`, both included. Required, except for `turnover`, where both are optional and default to the previous calendar month (at most 24 months). `attendance` and `absences` allow at most 92 days. |
+| `subsidiary_id` | integer | Narrows the report. A Manager may only ask for their own site. |
+Responses:
+- 200 with `format=json` or without `format`: `data`: `{ "rows": [Row] }`. Dates and timestamps are ISO 8601.
+- 200 with `format=csv`: `text/csv; charset=utf-8`, no envelope. The file starts with a UTF-8 BOM and a header row, lines end with `\r\n`, fields with commas, quotes or line breaks are quoted, and dates are ISO 8601. A text field that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` so spreadsheets do not run it as a formula. Numbers are never changed. `Content-Disposition: attachment; filename="<kind>_<from>_<to>.csv"` (`turnover.csv` when the range is omitted). The file is streamed in chunks.
+- 400 `INVALID_REQUEST`: missing or malformed date, range too long, unknown `format`, invalid `subsidiary_id`.
+- 401 `UNAUTHENTICATED`.
+- 403 `FORBIDDEN`: the caller lacks the permission, or asked for another site.
+- 404 `NOT_FOUND`: unknown `kind`, or `subsidiary_id` does not exist.
+Errors are always the JSON envelope, because they are detected before the stream starts.
+Columns, in this order:
+| `kind`              | Columns |
+|---------------------|---------|
+| `turnover`          | `subsidiary_id`, `subsidiary_name`, `month` (first day), `hires`, `departures`, `absent_days`, `headcount_start`, `headcount_end`, `turnover_rate` (departures divided by the average headcount, empty or `null` when it is 0) |
+| `attendance`        | `work_date`, `occurred_at`, `status`, `reason`, `employee_id`, `employee_name`, `subsidiary_id`, `subsidiary_name`, `room_id`, `room_name` |
+| `absences`          | `work_date`, `reason`, `employee_id`, `employee_name`, `subsidiary_id`, `subsidiary_name`, `room_id`, `room_name` |
+| `incidents`         | `incident_id`, `occurred_at`, `subsidiary_id`, `subsidiary_name`, `incident_type`, `description`, `employee_id`, `employee_name`, `registered_by_name` (one row per implicated employee) |
+| `personnel-changes` | `change_id`, `effective_date`, `change_type`, `employee_id`, `employee_name`, `from_subsidiary_id`, `from_subsidiary_name`, `to_subsidiary_id`, `to_subsidiary_name`, `from_role`, `to_role`, `changed_by_name`, `changed_at` |
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json

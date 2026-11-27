@@ -9,6 +9,7 @@ Environment variables:
   POSTGRES_HOST               optional, default localhost
   POSTGRES_PORT               optional, default 5432
   DB_POOL_MAX_SIZE            optional, default 10
+  The report exports use their own pool of 2 connections, so they cannot starve other requests.
   SYNC_MAX_ITEMS              optional, default 500, maximum items of one POST /sync
   LATE_GRACE_MINUTES          optional, default 10, grace before a self check-in counts as LATE
   BOOTSTRAP_ADMIN_EMAIL       optional, creates a first employee if that email does not exist yet
@@ -57,6 +58,13 @@ from src.application.subsidiary.list.list_usecase import ListSubsidiariesUseCase
 from src.application.subsidiary.rooms.create.create_usecase import CreateRoomUseCase
 from src.application.subsidiary.rooms.list.list_usecase import ListRoomsUseCase
 from src.application.subsidiary.rooms.update.update_usecase import UpdateRoomUseCase
+from src.application.report.absences.absences_usecase import AbsencesReportUseCase
+from src.application.report.attendance.attendance_usecase import AttendanceReportUseCase
+from src.application.report.incidents.incidents_usecase import IncidentsReportUseCase
+from src.application.report.personnel_changes.personnel_changes_usecase import (
+    PersonnelChangesReportUseCase,
+)
+from src.application.report.turnover.turnover_usecase import TurnoverReportUseCase
 from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.application.session.profile.profile_usecase import ProfileUseCase
@@ -70,6 +78,7 @@ from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
 from src.infrastructure.controllers.coordinator_http import CoordinatorController
 from src.infrastructure.controllers.incident_http import IncidentController
+from src.infrastructure.controllers.report_http import ReportController
 from src.infrastructure.controllers.session_http import SessionController
 from src.infrastructure.controllers.subsidiary_http import SubsidiaryController
 from src.infrastructure.controllers.sync_http import SyncController
@@ -103,12 +112,14 @@ from src.infrastructure.routes.catalog import build_catalog_router
 from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.coordinator import build_coordinator_router
 from src.infrastructure.routes.incident import build_incident_router
+from src.infrastructure.routes.report import build_report_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.routes.subsidiary import build_subsidiary_router
 from src.infrastructure.routes.sync import build_sync_router
 from src.infrastructure.repository.postgres_login_attempt_repository import (
     PostgresLoginAttemptRepository,
 )
+from src.infrastructure.repository.postgres_report_query import PostgresReportQuery
 from src.infrastructure.repository.postgres_role_repository import PostgresRoleRepository
 from src.infrastructure.repository.postgres_subsidiary_repository import (
     PostgresSubsidiaryRepository,
@@ -124,6 +135,7 @@ from src.infrastructure.tokens.postgres_revoked_token_cache import (
 
 
 MIN_JWT_SECRET_LENGTH = 32
+EXPORT_POOL_SIZE = 2
 
 
 def create_app(env: dict[str, str] | None = None) -> FastAPI:
@@ -140,19 +152,22 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     database, user, password = (env.get(k) for k in ("POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"))
     if not database or not user or not password:
         raise RuntimeError("POSTGRES_DB, POSTGRES_USER and POSTGRES_PASSWORD are required")
+    conninfo = make_conninfo(
+        host=env.get("POSTGRES_HOST", "localhost"),
+        port=env.get("POSTGRES_PORT", "5432"),
+        dbname=database,
+        user=user,
+        password=password,
+    )
     pool = ConnectionPool(
-        make_conninfo(
-            host=env.get("POSTGRES_HOST", "localhost"),
-            port=env.get("POSTGRES_PORT", "5432"),
-            dbname=database,
-            user=user,
-            password=password,
-        ),
+        conninfo,
         min_size=1,
         max_size=int(env.get("DB_POOL_MAX_SIZE", "10")),
         open=False,
     )
     pool.open(wait=True, timeout=10)  # fail fast when the database is unreachable
+    export_pool = ConnectionPool(conninfo, min_size=1, max_size=EXPORT_POOL_SIZE, open=False)
+    export_pool.open(wait=True, timeout=10)
     employees = PostgresEmployeeRepository(pool)
     attendances = PostgresAttendanceRepository(pool)
     capacitations = PostgresCapacitationRepository(pool)
@@ -277,10 +292,20 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         authenticator,
     )
 
+    report_query = PostgresReportQuery(export_pool)
+    report_controller = ReportController(
+        TurnoverReportUseCase(report_query, subsidiaries, clock),
+        AttendanceReportUseCase(report_query, subsidiaries),
+        AbsencesReportUseCase(report_query, subsidiaries),
+        IncidentsReportUseCase(report_query, subsidiaries),
+        PersonnelChangesReportUseCase(report_query, subsidiaries),
+        authenticator,
+    )
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
         pool.close()
+        export_pool.close()
 
     app = FastAPI(title="Reto API", version="1", lifespan=lifespan)
     register_error_handlers(app)
@@ -294,5 +319,6 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     app.include_router(build_sync_router(sync_controller))
     app.include_router(build_capacitation_router(capacitation_controller))
     app.include_router(build_subsidiary_router(subsidiary_controller))
+    app.include_router(build_report_router(report_controller))
     return app
 
