@@ -91,6 +91,12 @@ Responses:
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 404 `NOT_FOUND`: caller no longer exists.
 
+### GET - Own schedule
+`GET /employee/me/schedule`. Requires authentication. Returns the caller's schedule.
+Responses:
+- 200 `data`: `{ "schedule": Schedule }`, same shape as an item of `GET /schedule`. `{ "schedule": null }` when the caller has no schedule.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: caller no longer exists.
 ### POST - Register
 `POST /employee`. Requires `write.employee.local` or `write.employee.global` (`x-permission: write.employee.*`). Creates an employee.
 
@@ -128,6 +134,15 @@ Responses:
 - 400 `INVALID_REQUEST`: missing field or `new_password` shorter than 8 characters.
 - 401 `UNAUTHENTICATED`: missing, invalid, expired or revoked token, or `current_password` is wrong.
 - 404 `NOT_FOUND`: caller no longer exists.
+## Catalog
+Reference lists. Any authenticated caller may read them (`x-permission: auth`).
+### GET - Personnel types, roles and schedules
+`GET /personnel-type`, `GET /role` and `GET /schedule`. Items are ordered by id.
+- `/personnel-type` 200 `data`: `{ "personnel_types": [{ "id": 0, "name": "Unspecified", "description": "..." }] }`. Includes the default type 0.
+- `/role` 200 `data`: `{ "roles": [{ "id": 1, "name": "Employee", "description": null }] }`. Only the four assignable roles; the Null role is not listed.
+- `/schedule` 200 `data`: `{ "schedules": [{ "id": 4, "name": "Morning", "days": [{ "day": "Mo", "entry_time": "06:00:00", "exit_time": "14:00:00" }] }] }`. Only active schedules. `day` is one of `Mo Tu We Th Fr Sa Su`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+`GET /incident/type` is added with the incident type adapter (task 13.1).
 ## Attendance
 ### Attendance object
 ```json
@@ -136,18 +151,57 @@ Responses:
   "employee_id": 12,
   "status": "ON_TIME",
   "registered_by": 10,
-  "registered_at": "2025-01-01T12:00:00+00:00"
+  "registered_at": "2025-01-01T12:00:00+00:00",
+  "occurred_at": "2025-01-01T12:00:00+00:00",
+  "work_date": "2025-01-01",
+  "reason": null,
+  "client_uuid": null
 }
 ```
+`occurred_at` is the device time of the event. `work_date` is its calendar day in the time zone of the employee's site. `reason` and `client_uuid` are `null` when not set.
 ### GET - List
-`GET /attendance`. Requires authentication. Returns every employee of the caller's room (the caller included) with the entries registered today (UTC date). Employees without an entry are listed with an empty `attendances`.
+`GET /attendance`. Requires `read.attendance.local` or `read.attendance.global`. Returns one sheet per room with its active employees, their entries for the work date and the room's staffing.
+
+Rows per role: a Coordinator gets their own room only, a Manager every room of their site, a Director every room of every site.
+
+Query parameters (all optional):
+- `date`: work date `YYYY-MM-DD`. Default: today in each site's time zone.
+- `subsidiary_id`: a Manager may only pass their own site, a Coordinator may not pass another site.
+- `room_id`: narrows to one room. A Coordinator may only pass their own room.
 
 Responses:
-- 200 `data`: `{ "employees": [{ "employee": Employee, "attendances": [Attendance] }] }`. An employee can have more than one entry in a day, for example `EXITED` plus another.
+- 200 `data`: `{ "rooms": [Room sheet] }`, ordered by room id.
+- 400 `INVALID_REQUEST`: `date` is not `YYYY-MM-DD`, or an id is not a positive integer.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 403 `FORBIDDEN`: the caller has no room.
-- 404 `NOT_FOUND`: the caller no longer exists.
+- 403 `FORBIDDEN`: the caller lacks the permission (an Employee), a Coordinator has no room, or the requested site or room is outside the caller's scope.
+- 404 `NOT_FOUND`: the requested site does not exist, or the room does not exist or is not in the requested site.
 
+Room sheet:
+```json
+{
+  "room_id": 1,
+  "subsidiary_id": 1,
+  "name": "R1",
+  "date": "2025-01-01",
+  "coverage": { "required": 2, "assigned": 3, "absent": 1, "present": 2, "available": 2, "below_minimum": false },
+  "employees": [{ "employee": Employee, "attendances": [Attendance] }]
+}
+```
+`available = assigned - absent`. `below_minimum` is `true` when `required > 0` and `available < required`. `assigned` uses the employees' current room. An employee without an entry has an empty `attendances`, and can have more than one entry (for example `EXITED` plus another).
+### GET - History
+`GET /attendance/history`. Requires `read.attendance.local` or `read.attendance.global`. Returns a page of attendance entries with audit fields, newest work date first.
+Rows per role: a Coordinator gets their own room only, a Manager their own site, a Director every site.
+Query parameters:
+- `from`, `to` (required): work dates `YYYY-MM-DD`, both included, `to` not before `from`, at most 92 days apart.
+- `employee_id`, `status` (`ON_TIME`, `LATE`, `ABSENT`, `EXITED`), `room_id`, `subsidiary_id`: optional filters inside the caller's scope.
+- `limit` (default 200, 1 to 1000) and `offset` (default 0).
+Responses:
+- 200 `data`: `{ "attendances": [History entry], "total": 120 }`. `total` counts all matches, not only the page.
+- 400 `INVALID_REQUEST`: missing or malformed dates, range over 92 days, invalid id, status, `limit` or `offset`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission (an Employee), a Coordinator has no room, or the requested site or room is outside the caller's scope.
+- 404 `NOT_FOUND`: the requested site or room does not exist.
+History entry: the Attendance object plus `employee_name`, `room_id`, `schedule_id` and `registered_by_name` (name of the employee who registered the entry).
 ### POST - Record
 `POST /attendance`. Requires authentication. Records today's attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved.
 
@@ -168,6 +222,29 @@ Responses:
 - 404 `NOT_FOUND`: the caller or a listed employee does not exist.
 - 409 `CONFLICT`: an employee already has a non-`EXITED` record today.
 
+### POST - Arrive (self)
+`POST /attendance/me`. Requires `write.attendance.local`. Records an arrival for the caller only. The server computes the status: `ON_TIME` up to 10 minutes (`LATE_GRACE_MINUTES`) after the shift start of the caller's schedule for that weekday in the site's time zone, `LATE` after that. When the caller has no schedule, or the schedule has no entry for that weekday, the status is `ON_TIME` and `schedule_missing` is `true`.
+Request body (optional, may be `{}`):
+| Field         | Type   | Required | Notes                                                                 |
+|---------------|--------|----------|-----------------------------------------------------------------------|
+| `occurred_at` | string | no       | ISO 8601 with time zone. Default: server time. At most 7 days in the past and 5 minutes in the future. |
+| `client_uuid` | string | no       | UUID that makes the request idempotent.                               |
+Responses:
+- 201 `data`: `{ "attendance": Attendance, "schedule_missing": boolean }`.
+- 200 `data`: same shape, when `client_uuid` was already stored. Nothing new is created.
+- 400 `INVALID_REQUEST`: `occurred_at` without time zone, not a date, or outside the accepted window; `client_uuid` not a UUID.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks `write.attendance.local` (a Director).
+- 409 `CONFLICT`: the caller already has an arrival for that work date, or `client_uuid` belongs to another record.
+### POST - Exit (self)
+`POST /attendance/me/exit`. Requires `write.attendance.local`. Records an `EXITED` entry for the caller on the work date of `occurred_at`. Same body, 201 and 200 responses, and 400, 401 and 403 errors as the arrival. `data`: `{ "attendance": Attendance }`.
+- 409 `CONFLICT`: the caller has no arrival (`ON_TIME` or `LATE`) that day, already has an exit, or `client_uuid` belongs to another record.
+### GET - List own entries
+`GET /attendance/me`. Requires authentication. Returns the caller's entries for `date` (`YYYY-MM-DD`, default today in the site's time zone), ordered by id.
+Responses:
+- 200 `data`: `{ "attendances": [Attendance] }`.
+- 400 `INVALID_REQUEST`: `date` is not `YYYY-MM-DD`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 ## Capacitation
 ### Capacitation object
 ```json

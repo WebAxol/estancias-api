@@ -16,6 +16,8 @@ from src.domain.models.role_name import RoleName
 from src.domain.models.session import IssuedSession, Session
 from src.domain.ports.attendance_query import AttendanceQuery
 from src.domain.ports.attendance_repository import AttendanceRepository
+from src.domain.models.catalog import CatalogItem, CatalogKind
+from src.domain.ports.catalog_query import CatalogQuery
 from src.domain.ports.capacitation_repository import CapacitationRepository
 from src.domain.ports.clock import Clock
 from src.domain.ports.employee_capacitation_repository import (
@@ -42,6 +44,8 @@ from src.application.errors import (
 from src.domain.models.access import Scope
 from src.domain.models.subsidiary import Room, RoomView, Subsidiary
 from src.domain.ports.subsidiary_repository import SubsidiaryRepository
+from src.domain.models.employee import Schedule
+from src.domain.ports.schedule_repository import ScheduleRepository
 from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.token_issuer import TokenIssuer
 
@@ -72,7 +76,7 @@ class FakeEmployeeRepository(EmployeeRepository):
         return EmployeeSessionState(
             room_id=found.room_id,
             subsidiary_id=found.subsidiary_id,
-            terminated_at=None,
+            terminated_at=found.terminated_at,
             last_change_at=None,
         )
 
@@ -384,6 +388,23 @@ class FakeSubsidiaryRepository(SubsidiaryRepository):
         return len(
             [e for e in self._employees.list_by_room(room_id) if e.terminated_at is None]
         )
+
+
+class FakeScheduleRepository(ScheduleRepository):
+    def __init__(self, *schedules: Schedule) -> None:
+        self._schedules = {s.id: s for s in schedules}
+
+    def find_by_id(self, schedule_id: int) -> Schedule | None:
+        return self._schedules.get(schedule_id)
+    def list_all(self) -> list[Schedule]:
+        return sorted(
+            (s for s in self._schedules.values() if s.metadata.active), key=lambda s: s.id
+        )
+class FakeCatalogQuery(CatalogQuery):
+    def __init__(self, items: dict | None = None) -> None:
+        self._items = items or {}
+    def list(self, kind: CatalogKind) -> list[CatalogItem]:
+        return list(self._items.get(kind, []))
 
 
 class FakeClock(Clock):

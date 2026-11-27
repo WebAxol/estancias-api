@@ -671,6 +671,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061163
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739483458
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739621900
       }
     ],
     "9.1 `SubsidiaryRepository` (fake and Postgres)": [
@@ -752,6 +762,16 @@
         "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
         "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
         "timestamp": 1795738149735
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739625320
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739658349
       }
     ],
     "11.1 Domain pieces": [
@@ -850,6 +870,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061842
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795738820391
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739480059
       }
     ],
     "12.2 Update `attendance/record` and add `attendance/exit`": [
@@ -867,6 +897,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061918
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739660337
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739862319
       }
     ],
     "12.3 Update `attendance/list`": [
@@ -884,6 +924,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061989
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739864257
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739958871
       }
     ],
     "12.4 `attendance/history`": [
@@ -901,6 +951,21 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062056
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739960783
+      },
+      {
+        "executionId": "e2185d96-7d85-4099-a664-301d74a73e36",
+        "chatSessionId": "sess_aaaf05f3-bdda-4987-8a6e-d349af609e91",
+        "timestamp": 1795740098456
+      },
+      {
+        "executionId": "e2185d96-7d85-4099-a664-301d74a73e36",
+        "chatSessionId": "sess_aaaf05f3-bdda-4987-8a6e-d349af609e91",
+        "timestamp": 1795740156551
       }
     ],
     "12.5 `attendance/coverage`": [
@@ -1402,6 +1467,11 @@
         "executionId": "a15fb755-7065-4f71-81cb-951f997d6711",
         "chatSessionId": "sess_ef8d594e-e84e-457b-b412-96c0fb2a4e5f",
         "timestamp": 1795736656360
+      },
+      {
+        "executionId": "b31d49f7-f8ed-4e91-b916-ee33aa40851e",
+        "chatSessionId": "sess_4cceb4ed-5f5a-4851-9f1b-da2badf0085f",
+        "timestamp": 1795739621942
       }
     ],
     "9. Sites and rooms": [

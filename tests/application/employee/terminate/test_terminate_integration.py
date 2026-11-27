@@ -39,7 +39,8 @@ def setup():
     revoked_tokens = FakeRevokedTokenCache()
     tokens = JwtTokenIssuer(
         secret="test_secret_at_least_32_chars_long",
-        ttl=timedelta(hours=1),
+        # Longer than the test timeline so rejection is due to termination, not expiry.
+        ttl=timedelta(hours=8),
         clock=clock,
     )
 

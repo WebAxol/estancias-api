@@ -9,6 +9,7 @@ Environment variables:
   POSTGRES_HOST               optional, default localhost
   POSTGRES_PORT               optional, default 5432
   DB_POOL_MAX_SIZE            optional, default 10
+  LATE_GRACE_MINUTES          optional, default 10, grace before a self check-in counts as LATE
   BOOTSTRAP_ADMIN_EMAIL       optional, creates a first employee if that email does not exist yet
   BOOTSTRAP_ADMIN_PASSWORD    required when BOOTSTRAP_ADMIN_EMAIL is set
   BOOTSTRAP_ADMIN_ROLE_ID     optional, default 1
@@ -22,7 +23,12 @@ from fastapi import FastAPI
 from psycopg.conninfo import make_conninfo
 from psycopg_pool import ConnectionPool
 
+from src.application.attendance.history.history_usecase import AttendanceHistoryUseCase
 from src.application.attendance.list.list_usecase import ListAttendanceUseCase
+from src.application.attendance.exit.exit_usecase import ExitAttendanceUseCase
+from src.application.attendance.me.arrive.arrive_usecase import ArriveSelfUseCase
+from src.application.attendance.me.exit.exit_usecase import ExitSelfUseCase
+from src.application.attendance.me.list.list_usecase import ListMyAttendanceUseCase
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
 from src.application.capacitation.assign.assign_usecase import (
     AssignCapacitationUseCase,
@@ -30,6 +36,8 @@ from src.application.capacitation.assign.assign_usecase import (
 from src.application.capacitation.create.create_usecase import (
     CreateCapacitationUseCase,
 )
+from src.application.catalog.list.list_usecase import ListCatalogUseCase
+from src.application.employee.schedule.read.read_usecase import ReadMyScheduleUseCase
 from src.application.employee.get.get_usecase import GetEmployeeUseCase
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
@@ -49,16 +57,19 @@ from src.domain.models.employee import Employee
 from src.infrastructure.clock.system_clock import SystemClock
 from src.infrastructure.controllers.attendance_http import AttendanceController
 from src.infrastructure.controllers.capacitation_http import CapacitationController
+from src.infrastructure.controllers.catalog_http import CatalogController
 from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
 from src.infrastructure.controllers.session_http import SessionController
 from src.infrastructure.controllers.subsidiary_http import SubsidiaryController
+from src.infrastructure.repository.postgres_attendance_query import PostgresAttendanceQuery
 from src.infrastructure.repository.postgres_attendance_repository import (
     PostgresAttendanceRepository,
 )
 from src.infrastructure.repository.postgres_capacitation_repository import (
     PostgresCapacitationRepository,
 )
+from src.infrastructure.repository.postgres_catalog_query import PostgresCatalogQuery
 from src.infrastructure.repository.postgres_employee_capacitation_repository import (
     PostgresEmployeeCapacitationRepository,
 )
@@ -67,6 +78,7 @@ from src.infrastructure.repository.postgres_employee_repository import (
 )
 from src.infrastructure.routes.attendance import build_attendance_router
 from src.infrastructure.routes.capacitation import build_capacitation_router
+from src.infrastructure.routes.catalog import build_catalog_router
 from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.routes.subsidiary import build_subsidiary_router
@@ -76,6 +88,9 @@ from src.infrastructure.repository.postgres_login_attempt_repository import (
 from src.infrastructure.repository.postgres_role_repository import PostgresRoleRepository
 from src.infrastructure.repository.postgres_subsidiary_repository import (
     PostgresSubsidiaryRepository,
+)
+from src.infrastructure.repository.postgres_schedule_repository import (
+    PostgresScheduleRepository,
 )
 from src.infrastructure.security.bcrypt_password_hasher import BcryptPasswordHasher
 from src.infrastructure.tokens.jwt_token_issuer import JwtTokenIssuer
@@ -122,6 +137,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     tokens = JwtTokenIssuer(secret, ttl, clock)
     roles = PostgresRoleRepository(pool)
     subsidiaries = PostgresSubsidiaryRepository(pool)
+    schedules = PostgresScheduleRepository(pool)
     login_attempts = PostgresLoginAttemptRepository(pool, clock)
 
     admin_email = env.get("BOOTSTRAP_ADMIN_EMAIL")
@@ -168,12 +184,30 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         authenticator,
         TerminateEmployeeUseCase(employees),
         ReinstateEmployeeUseCase(employees),
+        ReadMyScheduleUseCase(employees, schedules),
+    )
+    catalog_controller = CatalogController(
+        ListCatalogUseCase(PostgresCatalogQuery(pool), schedules), authenticator
     )
 
+    attendance_query = PostgresAttendanceQuery(pool)
     attendance_controller = AttendanceController(
-        RecordAttendanceUseCase(employees, attendances, revoked_tokens, clock),
-        ListAttendanceUseCase(employees, attendances, revoked_tokens, clock),
+        RecordAttendanceUseCase(employees, subsidiaries, attendances, clock),
+        ListAttendanceUseCase(attendance_query, subsidiaries),
         tokens,
+        ArriveSelfUseCase(
+            employees,
+            subsidiaries,
+            schedules,
+            attendances,
+            clock,
+            late_grace=timedelta(minutes=int(env.get("LATE_GRACE_MINUTES", "10"))),
+        ),
+        ExitSelfUseCase(employees, subsidiaries, attendances, clock),
+        ListMyAttendanceUseCase(employees, subsidiaries, attendances, clock),
+        authenticator,
+        ExitAttendanceUseCase(employees, subsidiaries, attendances, clock),
+        AttendanceHistoryUseCase(attendance_query, subsidiaries),
     )
     capacitation_controller = CapacitationController(
         CreateCapacitationUseCase(employees, capacitations, revoked_tokens, clock),
@@ -200,6 +234,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(build_session_router(session_controller))
     app.include_router(build_employee_router(employee_controller))
+    app.include_router(build_catalog_router(catalog_controller))
     app.include_router(build_attendance_router(attendance_controller))
     app.include_router(build_capacitation_router(capacitation_controller))
     app.include_router(build_subsidiary_router(subsidiary_controller))

@@ -29,6 +29,9 @@ from src.application.employee.reinstate.reinstate_command import (
 from src.application.employee.reinstate.reinstate_usecase import (
     ReinstateEmployeeUseCase,
 )
+from src.application.employee.schedule.read.read_command import ReadMyScheduleCommand
+from src.application.employee.schedule.read.read_usecase import ReadMyScheduleUseCase
+from src.infrastructure.controllers.catalog_http import schedule_to_dict
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.employee import Employee
 from src.domain.models.employee_view import EmployeeView
@@ -122,7 +125,9 @@ class EmployeeController:
         authenticator: AuthenticateUseCase,
         terminate_employee: TerminateEmployeeUseCase,
         reinstate_employee: ReinstateEmployeeUseCase,
+        read_my_schedule: ReadMyScheduleUseCase | None = None,
     ) -> None:
+        self._read_my_schedule = read_my_schedule
         self._change_password = change_password
         self._authenticator = authenticator
         self._register = register
@@ -262,4 +267,13 @@ class EmployeeController:
             view = self._reinstate.execute(command)
             return success("employee reinstated", {"employee": _view_to_dict(view)})
 
+        return respond(action)
+    def my_schedule(self, authorization: str | None) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            schedule = self._read_my_schedule.execute(ReadMyScheduleCommand(principal))
+            return success(
+                "schedule read",
+                {"schedule": schedule_to_dict(schedule) if schedule else None},
+            )
         return respond(action)

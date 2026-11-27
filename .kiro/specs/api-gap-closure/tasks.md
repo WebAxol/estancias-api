@@ -109,7 +109,7 @@ Conventions for every task:
     - Concatenated pages equal the full list, same total (design property 9).
     - _Requirements: 21.1, 21.3_
 
-- [ ] 8. Employee use cases and routes
+- [x] 8. Employee use cases and routes
   - [x] 8.1 Update `employee/register`
     - New fields, `require_assignable_role`, room-to-site check, case-insensitive duplicate email. Update the command, use case, controller and tests.
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
@@ -122,7 +122,7 @@ Conventions for every task:
   - [x] 8.4 Add `employee/terminate` and `employee/reinstate`
     - `POST` and `DELETE /employee/{id}/termination`. A Manager cannot terminate a Manager or a Director. Tests include that a token issued before the termination gets 401 afterwards.
     - _Requirements: 1.4, 4, 13.3_
-  - [ ] 8.5 `catalog/list`, `ScheduleRepository`, `employee/schedule/read`
+  - [x] 8.5 `catalog/list`, `ScheduleRepository`, `employee/schedule/read`
     - `GET /personnel-type`, `/role`, `/schedule`, `/incident/type` (incident type adapter is added in task 13.1; return the first three now) and `GET /employee/me/schedule` (empty result without a schedule).
     - _Requirements: 4.9, 10.6_
 
@@ -134,7 +134,7 @@ Conventions for every task:
     - `subsidiary/list`, `subsidiary/rooms/list`, `subsidiary/rooms/create`, `subsidiary/rooms/update` and `GET /subsidiary`, `GET /room`, `POST /room`, `PATCH /room/{id}`. Fill the empty scaffolds.
     - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 10. Checkpoint: personnel and structure
+- [x] 10. Checkpoint: personnel and structure
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Phase 5. Attendance, offline sync and incidents
@@ -151,16 +151,16 @@ Conventions for every task:
     - _Requirements: 7.6, 7.8, 8.1, 9.1, 11.3, 18.1_
 
 - [ ] 12. Attendance use cases
-  - [ ] 12.1 `attendance/me/arrive` and `attendance/me/exit`
+  - [x] 12.1 `attendance/me/arrive` and `attendance/me/exit`
     - `POST /attendance/me` and `/attendance/me/exit`, `GET /attendance/me` (`attendance/me/list`). Server-computed status, `schedule_missing`, duplicate handling by `client_uuid`, exit requires an arrival.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 12.1, 12.2_
-  - [ ] 12.2 Update `attendance/record` and add `attendance/exit`
+  - [x] 12.2 Update `attendance/record` and add `attendance/exit`
     - Group record by Coordinator (own room) or Manager (own site), `reason` rules, one `list_by_ids` query, all or nothing, 201 or 200 for all duplicates. `POST /attendance/exit` for others. An Employee gets 403.
     - _Requirements: 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
-  - [ ] 12.3 Update `attendance/list`
+  - [x] 12.3 Update `attendance/list`
     - Room sheets with `coverage`, `date`, `room_id`, `subsidiary_id`, scope per role (Coordinator own room, Manager own site, Director all).
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
-  - [ ] 12.4 `attendance/history`
+  - [x] 12.4 `attendance/history`
     - `GET /attendance/history`, date range of 92 days at most, filters, pagination, audit fields with the registering employee's name.
     - _Requirements: 9.1, 9.2, 9.3, 9.4_
   - [ ] 12.5 `attendance/coverage`

@@ -53,6 +53,9 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
     ):
         return controller.register(authorization, body)
 
+    @router.get("/me/schedule", openapi_extra=permission_extra("auth"))
+    def my_schedule(authorization: str | None = Header(None)):
+        return controller.my_schedule(authorization)
     @router.put("/me/password", openapi_extra=permission_extra("auth"))
     def change_password(
         authorization: str | None = Header(None),
