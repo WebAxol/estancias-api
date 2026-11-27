@@ -16,6 +16,7 @@ Environment variables:
   BOOTSTRAP_ADMIN_PASSWORD    required when BOOTSTRAP_ADMIN_EMAIL is set
   BOOTSTRAP_ADMIN_ROLE_ID     optional, default 1
   BOOTSTRAP_SUBSIDIARY_ID     optional, default 1
+  METRICS_ENABLED             optional, default "true", enable Prometheus metrics collection
 """
 import os
 from contextlib import asynccontextmanager
@@ -126,6 +127,7 @@ from src.infrastructure.routes.report import build_report_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.routes.subsidiary import build_subsidiary_router
 from src.infrastructure.routes.sync import build_sync_router
+from src.infrastructure.routes.metrics import build_metrics_router
 from src.infrastructure.repository.postgres_login_attempt_repository import (
     PostgresLoginAttemptRepository,
 )
@@ -142,6 +144,8 @@ from src.infrastructure.tokens.jwt_token_issuer import JwtTokenIssuer
 from src.infrastructure.tokens.postgres_revoked_token_cache import (
     PostgresRevokedTokenCache,
 )
+from src.infrastructure.metrics.prometheus_metrics import MetricsCollector
+from src.infrastructure.metrics.metrics_middleware import MetricsMiddleware
 
 
 MIN_JWT_SECRET_LENGTH = 32
@@ -315,6 +319,11 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         PersonnelChangesReportUseCase(report_query, subsidiaries),
         authenticator,
     )
+    
+    # Metrics configuration - conditionally enabled via METRICS_ENABLED environment variable
+    metrics_enabled = env.get("METRICS_ENABLED", "true").lower() == "true"
+    metrics_collector = MetricsCollector() if metrics_enabled else None
+    
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
@@ -334,5 +343,12 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     app.include_router(build_capacitation_router(capacitation_controller))
     app.include_router(build_subsidiary_router(subsidiary_controller))
     app.include_router(build_report_router(report_controller))
+    
+    # Register metrics endpoint and middleware when enabled
+    # Middleware MUST be registered LAST so it executes FIRST in the middleware chain
+    if metrics_enabled:
+        app.include_router(build_metrics_router(metrics_collector))
+        app.add_middleware(MetricsMiddleware, collector=metrics_collector)
+    
     return app
 
