@@ -12,6 +12,9 @@ class PostgresCatalogQuery(CatalogQuery):
         elif kind is CatalogKind.PERSONNEL_TYPES:
             sql = "SELECT id, name, description FROM PersonnelType ORDER BY id"
             params = ()
+        elif kind is CatalogKind.INCIDENT_TYPES:
+            sql = "SELECT id, name, description FROM IncidentType ORDER BY id"
+            params = ()
         else:
             raise ValueError(f"unsupported catalog kind: {kind}")
         with self._pool.connection() as conn:

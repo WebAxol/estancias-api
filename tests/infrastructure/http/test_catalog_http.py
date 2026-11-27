@@ -40,6 +40,7 @@ def make_client(schedule_id=4, role=RoleName.EMPLOYEE):
         {
             CatalogKind.ROLES: [CatalogItem(1, "Employee", "d")],
             CatalogKind.PERSONNEL_TYPES: [CatalogItem(0, "Unspecified")],
+            CatalogKind.INCIDENT_TYPES: [CatalogItem(2, "Late arrival")],
         }
     )
     employee_controller = EmployeeController(
@@ -58,6 +59,9 @@ def test_catalogs_are_readable_by_every_role(role):
         {"id": 1, "name": "Employee", "description": "d"}
     ]
     assert client.get("/personnel-type", headers=AUTH).json()["data"]["personnel_types"][0]["id"] == 0
+    assert client.get("/incident/type", headers=AUTH).json()["data"]["incident_types"] == [
+        {"id": 2, "name": "Late arrival", "description": None}
+    ]
     schedules = client.get("/schedule", headers=AUTH).json()["data"]["schedules"]
     assert schedules == [
         {"id": 4, "name": "Morning",

@@ -142,7 +142,8 @@ Reference lists. Any authenticated caller may read them (`x-permission: auth`).
 - `/role` 200 `data`: `{ "roles": [{ "id": 1, "name": "Employee", "description": null }] }`. Only the four assignable roles; the Null role is not listed.
 - `/schedule` 200 `data`: `{ "schedules": [{ "id": 4, "name": "Morning", "days": [{ "day": "Mo", "entry_time": "06:00:00", "exit_time": "14:00:00" }] }] }`. Only active schedules. `day` is one of `Mo Tu We Th Fr Sa Su`.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-`GET /incident/type` is added with the incident type adapter (task 13.1).
+### GET - Incident types
+`GET /incident/type`. Same rules as above. 200 `data`: `{ "incident_types": [{ "id": 2, "name": "Late arrival", "description": null }] }`. 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 ## Attendance
 ### Attendance object
 ```json
@@ -324,34 +325,52 @@ Responses:
 {
   "id": 4,
   "incident_type_id": 2,
+  "description": "Spill in the kitchen",
   "employee_ids": [11, 12],
   "registered_by": 10,
-  "registered_at": "2025-01-01T12:00:00+00:00"
+  "registered_at": "2025-01-01T12:00:00+00:00",
+  "occurred_at": "2025-01-01T11:55:00+00:00",
+  "subsidiary_id": 1,
+  "client_uuid": "6f1f4c1e-7d11-4a39-9a43-0f3b9e6c2a10"
 }
 ```
+`description` and `client_uuid` are `null` when not sent. `occurred_at` is the device time of the event, `registered_at` the server time.
+The list adds `incident_type_name` and `registered_by_name` to each incident.
 ### GET - List
-`GET /incident`. Requires authentication. Returns every incident registered by an employee of the caller's subsidiary, oldest first.
-
+`GET /incident`. Requires `read.incident.local` or `read.incident.global` (`x-permission: read.incident.*`). A Coordinator or Manager sees their own site, a Director sees every site. An Employee gets 403. Newest `occurred_at` first.
+Query parameters (all optional):
+| Parameter          | Type    | Notes |
+|--------------------|---------|-------|
+| `subsidiary_id`    | integer | Narrows the list. A Coordinator or Manager may only ask for their own site. |
+| `registered_by`    | integer | Employee who registered the incident. |
+| `employee_id`      | integer | Incidents that involve this employee. |
+| `incident_type_id` | integer | |
+| `from`, `to`       | date `YYYY-MM-DD` | Date of `occurred_at` in the site's time zone, both included. |
+| `limit`, `offset`  | integer | Default 200 and 0. `limit` from 1 to 1000. |
 Responses:
-- 200 `data`: `{ "incidents": [Incident] }`. Empty array when there are none.
+- 200 `data`: `{ "incidents": [Incident], "total": 0 }`. `total` counts all matches, not only the page.
+- 400 `INVALID_REQUEST`: invalid filter, date or page.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 404 `NOT_FOUND`: the caller no longer exists.
+- 403 `FORBIDDEN`: the caller lacks the permission or asks for another site.
+- 404 `NOT_FOUND`: `subsidiary_id` does not exist.
 ### POST - Record
-`POST /incident`. Requires authentication. Registers an incident involving one or more employees. `registered_by` and `registered_at` come from the caller and the server clock. The caller may be one of the implicated employees.
-
+`POST /incident`. Requires `write.incident.local` (`x-permission: write.incident.local`): only a Coordinator. Registers an incident involving one or more employees of the caller's site. `registered_by` and `registered_at` come from the caller and the server clock. The caller may be one of the implicated employees.
 Request body:
 | Field              | Type    | Required | Notes |
 |--------------------|---------|----------|-------|
 | `incident_type_id` | integer | yes      | Positive. Must exist. |
-| `employee_ids`     | array of integers | yes | Not empty, no repeated ids. Each must be positive, exist and belong to the caller's subsidiary. |
-
+| `employee_ids`     | array of integers | yes | Not empty, no repeated ids. Each must be positive, exist and belong to the caller's site. |
+| `description`      | string  | no       | At most 500 characters. |
+| `occurred_at`      | string  | no       | ISO 8601 with time zone. Defaults to the server time. At most 7 days in the past and 5 minutes in the future. |
+| `client_uuid`      | string  | no       | UUID. Makes the request idempotent. |
 Responses:
 - 201 `data`: `{ "incident": Incident }`
-- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 200 `data`: `{ "incident": Incident }`. The `client_uuid` was already stored by the caller. The stored incident is returned and nothing is created.
+- 400 `INVALID_REQUEST`: malformed body or invalid field, or `occurred_at` outside the accepted window.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 403 `FORBIDDEN`: an employee belongs to another subsidiary.
-- 404 `NOT_FOUND`: the caller, an employee, or the incident type does not exist.
-
+- 403 `FORBIDDEN`: the caller lacks the permission, or an employee belongs to another site.
+- 404 `NOT_FOUND`: an employee or the incident type does not exist.
+- 409 `CONFLICT`: the `client_uuid` belongs to an incident of another caller.
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json

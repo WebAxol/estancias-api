@@ -38,6 +38,8 @@ from src.application.capacitation.create.create_usecase import (
     CreateCapacitationUseCase,
 )
 from src.application.catalog.list.list_usecase import ListCatalogUseCase
+from src.application.incident.list.list_usecase import ListIncidentsUseCase
+from src.application.incident.record.record_usecase import RecordIncidentUseCase
 from src.application.employee.schedule.read.read_usecase import ReadMyScheduleUseCase
 from src.application.employee.get.get_usecase import GetEmployeeUseCase
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
@@ -61,6 +63,7 @@ from src.infrastructure.controllers.capacitation_http import CapacitationControl
 from src.infrastructure.controllers.catalog_http import CatalogController
 from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
+from src.infrastructure.controllers.incident_http import IncidentController
 from src.infrastructure.controllers.session_http import SessionController
 from src.infrastructure.controllers.subsidiary_http import SubsidiaryController
 from src.infrastructure.repository.postgres_attendance_query import PostgresAttendanceQuery
@@ -77,10 +80,18 @@ from src.infrastructure.repository.postgres_employee_capacitation_repository imp
 from src.infrastructure.repository.postgres_employee_repository import (
     PostgresEmployeeRepository,
 )
+from src.infrastructure.repository.postgres_incident_query import PostgresIncidentQuery
+from src.infrastructure.repository.postgres_incident_repository import (
+    PostgresIncidentRepository,
+)
+from src.infrastructure.repository.postgres_incident_type_repository import (
+    PostgresIncidentTypeRepository,
+)
 from src.infrastructure.routes.attendance import build_attendance_router, build_coverage_router
 from src.infrastructure.routes.capacitation import build_capacitation_router
 from src.infrastructure.routes.catalog import build_catalog_router
 from src.infrastructure.routes.employee import build_employee_router
+from src.infrastructure.routes.incident import build_incident_router
 from src.infrastructure.routes.session import build_session_router
 from src.infrastructure.routes.subsidiary import build_subsidiary_router
 from src.infrastructure.repository.postgres_login_attempt_repository import (
@@ -211,6 +222,13 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         AttendanceHistoryUseCase(attendance_query, subsidiaries),
         CoverageUseCase(attendance_query, subsidiaries),
     )
+    incident_controller = IncidentController(
+        RecordIncidentUseCase(
+            employees, PostgresIncidentTypeRepository(pool), PostgresIncidentRepository(pool), clock
+        ),
+        ListIncidentsUseCase(PostgresIncidentQuery(pool), subsidiaries),
+        authenticator,
+    )
     capacitation_controller = CapacitationController(
         CreateCapacitationUseCase(employees, capacitations, revoked_tokens, clock),
         AssignCapacitationUseCase(
@@ -239,6 +257,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     app.include_router(build_catalog_router(catalog_controller))
     app.include_router(build_attendance_router(attendance_controller))
     app.include_router(build_coverage_router(attendance_controller))
+    app.include_router(build_incident_router(incident_controller))
     app.include_router(build_capacitation_router(capacitation_controller))
     app.include_router(build_subsidiary_router(subsidiary_controller))
     return app

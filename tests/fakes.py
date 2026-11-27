@@ -30,6 +30,7 @@ from src.domain.models.employee_view import (
 )
 from src.domain.models.paging import Page, PageResult
 from src.domain.ports.employee_repository import EmployeeRepository
+from src.domain.ports.incident_query import IncidentQuery
 from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
 from src.domain.ports.password_hasher import PasswordHasher
@@ -269,27 +270,42 @@ class FakeIncidentTypeRepository(IncidentTypeRepository):
 
 
 class FakeIncidentRepository(IncidentRepository):
-    def __init__(
-        self,
-        *existing: Incident,
-        subsidiary_by_employee: dict[int, int] | None = None,
-    ) -> None:
-        """`subsidiary_by_employee` maps an employee id to their subsidiary id."""
+    def __init__(self, *existing: Incident) -> None:
         self.existing: list[Incident] = list(existing)
         self.saved: list[Incident] = []
-        self._subsidiaries = subsidiary_by_employee or {}
 
-    def list_by_subsidiary(self, subsidiary_id: int) -> list[Incident]:
-        return [
-            i
-            for i in self.existing + self.saved
-            if self._subsidiaries.get(i.metadata.created_by) == subsidiary_id
-        ]
+
+    def find_by_client_uuid(self, client_uuid) -> Incident | None:
+        return next(
+            (
+                i
+                for i in self.existing + self.saved
+                if i.client_uuid is not None and i.client_uuid == client_uuid
+            ),
+            None,
+        )
 
     def save(self, incident: Incident) -> Incident:
+        if incident.client_uuid is not None and self.find_by_client_uuid(
+            incident.client_uuid
+        ):
+            raise ClientUuidConflictError()
         stored = replace(incident, id=900 + len(self.saved))
         self.saved.append(stored)
         return stored
+
+
+class FakeIncidentQuery(IncidentQuery):
+    """Returns the views it is given and records the arguments of each call."""
+
+    def __init__(self, views=()) -> None:
+        self.views = list(views)
+        self.calls: list[tuple] = []
+
+    def list(self, filter, page):
+        self.calls.append((filter, page))
+        chosen = self.views[page.offset:page.offset + page.limit]
+        return PageResult(items=tuple(chosen), total=len(self.views), page=page)
 
 
 class FakePasswordHasher(PasswordHasher):

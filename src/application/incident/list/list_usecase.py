@@ -1,39 +1,40 @@
-from src.application.errors import AuthenticationError, EmployeeNotFoundError
+from src.application.errors import SubsidiaryNotFoundError
 from src.application.incident.list.list_command import ListIncidentsCommand
-from src.domain.models.incident import Incident
-from src.domain.ports.clock import Clock
-from src.domain.ports.employee_repository import EmployeeRepository
-from src.domain.ports.incident_repository import IncidentRepository
-from src.domain.ports.revoked_token_cache import RevokedTokenCache
+from src.domain.models.incident_view import IncidentFilter, IncidentView
+from src.domain.models.paging import PageResult
+from src.domain.policies.access_policy import resolve_scope
+from src.domain.ports.incident_query import IncidentQuery
+from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 
 
 class ListIncidentsUseCase:
     def __init__(
-        self,
-        employees: EmployeeRepository,
-        incidents: IncidentRepository,
-        revoked_tokens: RevokedTokenCache,
-        clock: Clock,
+        self, incidents: IncidentQuery, subsidiaries: SubsidiaryRepository
     ) -> None:
-        self._employees = employees
         self._incidents = incidents
-        self._revoked_tokens = revoked_tokens
-        self._clock = clock
+        self._subsidiaries = subsidiaries
 
-    def execute(self, command: ListIncidentsCommand) -> list[Incident]:
-        """Return the incidents registered in the caller's subsidiary.
+    def execute(self, command: ListIncidentsCommand) -> PageResult[IncidentView]:
+        """Return one page of incidents inside the caller's scope, newest first.
 
-        Raises AuthenticationError when the session is expired or revoked, and
-        EmployeeNotFoundError when the caller no longer exists.
+        A Coordinator or Manager sees their own site and a Director every site.
+        Raises AccessDeniedError when the caller lacks `read.incident.*` or asks
+        for another site than their own, and SubsidiaryNotFoundError when a
+        requested site does not exist.
         """
-        session = command.session
-        if session.is_expired(self._clock.now()) or self._revoked_tokens.is_revoked(
-            session.token_id
-        ):
-            raise AuthenticationError("invalid session")
-
-        caller = self._employees.find_by_id(session.employee_id)
-        if caller is None:
-            raise EmployeeNotFoundError("caller does not exist")
-
-        return self._incidents.list_by_subsidiary(caller.subsidiary_id)
+        scope = resolve_scope(command.principal, "incident", command.subsidiary_id)
+        if command.subsidiary_id is not None:
+            if self._subsidiaries.find_by_id(command.subsidiary_id) is None:
+                raise SubsidiaryNotFoundError("subsidiary does not exist")
+        return self._incidents.list(
+            IncidentFilter(
+                scope=scope,
+                subsidiary_id=command.subsidiary_id,
+                registered_by=command.registered_by,
+                employee_id=command.employee_id,
+                incident_type_id=command.incident_type_id,
+                date_from=command.date_from,
+                date_to=command.date_to,
+            ),
+            command.page,
+        )

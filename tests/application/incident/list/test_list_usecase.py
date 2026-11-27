@@ -1,84 +1,83 @@
-from datetime import timedelta
+from datetime import date
 
 import pytest
 
-from src.application.errors import AuthenticationError, EmployeeNotFoundError
+from src.application.errors import SubsidiaryNotFoundError
 from src.application.incident.list.list_command import ListIncidentsCommand
 from src.application.incident.list.list_usecase import ListIncidentsUseCase
+from src.domain.errors import AccessDeniedError
+from src.domain.models.access import Scope
+from src.domain.models.incident_view import IncidentView
+from src.domain.models.role_name import RoleName
 from tests.fakes import (
-    NOW,
-    FakeClock,
-    FakeEmployeeRepository,
-    FakeIncidentRepository,
-    FakeRevokedTokenCache,
-    make_employee,
+    FakeIncidentQuery,
+    FakeSubsidiaryRepository,
     make_incident,
-    make_session,
+    make_principal,
 )
 
-EMPLOYEES = (
-    make_employee(id=10),
-    make_employee(id=11, email="bob@example.com"),
-    make_employee(id=20, email="eve@example.com", subsidiary_id=2),
-)
-SUBSIDIARIES = {10: 1, 11: 1, 20: 2}
+VIEWS = [
+    IncidentView(make_incident(id=i), incident_type_name="Late", registered_by_name="Ana")
+    for i in range(1, 6)
+]
 
 
-@pytest.fixture
-def revoked():
-    return FakeRevokedTokenCache()
+def build():
+    query = FakeIncidentQuery(VIEWS)
+    return ListIncidentsUseCase(query, FakeSubsidiaryRepository()), query
 
 
-def build(revoked, *incidents):
-    return ListIncidentsUseCase(
-        FakeEmployeeRepository(*EMPLOYEES),
-        FakeIncidentRepository(*incidents, subsidiary_by_employee=SUBSIDIARIES),
-        revoked,
-        FakeClock(),
+@pytest.mark.parametrize("role", [RoleName.COORDINATOR, RoleName.MANAGER])
+def test_local_roles_are_scoped_to_their_site(role):
+    use_case, query = build()
+    use_case.execute(ListIncidentsCommand(principal=make_principal(role, subsidiary_id=1)))
+    assert query.calls[0][0].scope == Scope(subsidiary_id=1)
+
+
+def test_director_sees_all_sites_or_a_requested_one():
+    use_case, query = build()
+    p = make_principal(RoleName.DIRECTOR)
+    use_case.execute(ListIncidentsCommand(principal=p))
+    use_case.execute(ListIncidentsCommand(principal=p, subsidiary_id=2))
+    assert query.calls[0][0].scope == Scope(subsidiary_id=None)
+    assert query.calls[1][0].scope == Scope(subsidiary_id=2)
+
+
+def test_filters_and_page_reach_the_query():
+    use_case, query = build()
+    p = make_principal(RoleName.MANAGER)
+    result = use_case.execute(
+        ListIncidentsCommand(
+            principal=p, registered_by=10, employee_id=11, incident_type_id=2,
+            date_from=date(2025, 1, 1), date_to=date(2025, 1, 31), limit=2, offset=1,
+        )
     )
+    filter_, page = query.calls[0]
+    assert (filter_.registered_by, filter_.employee_id, filter_.incident_type_id) == (10, 11, 2)
+    assert (filter_.date_from, filter_.date_to) == (date(2025, 1, 1), date(2025, 1, 31))
+    assert (page.limit, page.offset) == (2, 1)
+    assert result.total == 5 and [v.incident.id for v in result.items] == [2, 3]
 
 
-def command(session=None):
-    return ListIncidentsCommand(session=session or make_session())
+def test_employee_is_denied():
+    use_case, query = build()
+    with pytest.raises(AccessDeniedError):
+        use_case.execute(ListIncidentsCommand(principal=make_principal(RoleName.EMPLOYEE)))
+    assert query.calls == []
 
 
-def test_returns_empty_list_when_there_are_none(revoked):
-    assert build(revoked).execute(command()) == []
+@pytest.mark.parametrize("role", [RoleName.COORDINATOR, RoleName.MANAGER])
+def test_local_role_cannot_ask_for_another_site(role):
+    use_case, _ = build()
+    with pytest.raises(AccessDeniedError):
+        use_case.execute(
+            ListIncidentsCommand(principal=make_principal(role, subsidiary_id=1), subsidiary_id=2)
+        )
 
 
-def test_lists_only_incidents_of_the_callers_subsidiary(revoked):
-    mine = make_incident(id=1, created_by=10)
-    also_mine = make_incident(id=2, created_by=11, employee_ids=(10, 11))
-    other = make_incident(id=3, created_by=20, employee_ids=(20,))
-
-    result = build(revoked, mine, other, also_mine).execute(command())
-
-    assert result == [mine, also_mine]
-
-
-def test_other_subsidiary_caller_sees_only_their_own(revoked):
-    other = make_incident(id=3, created_by=20, employee_ids=(20,))
-    session = make_session(employee_id=20)
-
-    result = build(revoked, make_incident(id=1), other).execute(command(session))
-
-    assert result == [other]
-
-
-def test_expired_session_is_rejected(revoked):
-    session = make_session(
-        issued_at=NOW - timedelta(hours=2), expires_at=NOW - timedelta(hours=1)
-    )
-    with pytest.raises(AuthenticationError):
-        build(revoked).execute(command(session))
-
-
-def test_revoked_session_is_rejected(revoked):
-    revoked.revoke("token-1", 1, NOW + timedelta(hours=1))
-    with pytest.raises(AuthenticationError):
-        build(revoked).execute(command())
-
-
-def test_unknown_caller_is_rejected(revoked):
-    with pytest.raises(EmployeeNotFoundError, match="caller"):
-        build(revoked).execute(command(make_session(employee_id=99)))
+def test_unknown_site_is_not_found():
+    use_case, _ = build()
+    with pytest.raises(SubsidiaryNotFoundError):
+        use_case.execute(
+            ListIncidentsCommand(principal=make_principal(RoleName.DIRECTOR), subsidiary_id=99)
+        )

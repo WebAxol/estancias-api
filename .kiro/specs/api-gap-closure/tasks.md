@@ -170,11 +170,11 @@ Conventions for every task:
     - Interleave group records, self arrivals and sync items for one employee and date (design property 7), against the test database.
     - _Requirements: 6.3, 7.6, 18.1_
 
-- [ ] 13. Incidents
-  - [ ] 13.1 Adapters
+- [x] 13. Incidents
+  - [x] 13.1 Adapters
     - `IncidentRepository`, `IncidentQuery`, `IncidentTypeRepository` (Postgres, with `client_uuid` lookup and the joined registering name). Adapter tests.
     - _Requirements: 10.1, 10.3, 10.4_
-  - [ ] 13.2 Update `incident/record` and `incident/list`
+  - [x] 13.2 Update `incident/record` and `incident/list`
     - Description, `occurred_at`, `client_uuid` with idempotent replay, one `list_by_ids` query for all employees, scope through the policy, filters and pagination. Wire the router in `main.py` (not wired today).
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
 

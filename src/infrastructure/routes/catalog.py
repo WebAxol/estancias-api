@@ -13,4 +13,8 @@ def build_catalog_router(controller: CatalogController) -> APIRouter:
     @router.get("/schedule", openapi_extra=permission_extra("auth"))
     def list_schedules(authorization: str | None = Header(None)):
         return controller.list(authorization, CatalogKind.SCHEDULES, "schedules")
+    @router.get("/incident/type", openapi_extra=permission_extra("auth"))
+    def list_incident_types(authorization: str | None = Header(None)):
+        return controller.list(authorization, CatalogKind.INCIDENT_TYPES, "incident_types")
+
     return router

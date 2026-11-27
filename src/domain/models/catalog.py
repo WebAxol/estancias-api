@@ -5,6 +5,7 @@ class CatalogKind(Enum):
     ROLES = "roles"
     PERSONNEL_TYPES = "personnel_types"
     SCHEDULES = "schedules"
+    INCIDENT_TYPES = "incident_types"
 @dataclass(frozen=True)
 class CatalogItem:
     id: int
