@@ -34,7 +34,13 @@ from src.application.employee.get.get_usecase import GetEmployeeUseCase
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
 from src.application.employee.update.update_usecase import UpdateEmployeeUseCase
+from src.application.employee.terminate.terminate_usecase import TerminateEmployeeUseCase
+from src.application.employee.reinstate.reinstate_usecase import ReinstateEmployeeUseCase
 from src.application.employee.password.change.change_usecase import ChangePasswordUseCase
+from src.application.subsidiary.list.list_usecase import ListSubsidiariesUseCase
+from src.application.subsidiary.rooms.create.create_usecase import CreateRoomUseCase
+from src.application.subsidiary.rooms.list.list_usecase import ListRoomsUseCase
+from src.application.subsidiary.rooms.update.update_usecase import UpdateRoomUseCase
 from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.application.session.profile.profile_usecase import ProfileUseCase
@@ -46,6 +52,7 @@ from src.infrastructure.controllers.capacitation_http import CapacitationControl
 from src.infrastructure.controllers.employee_http import EmployeeController
 from src.infrastructure.controllers.http_errors import register_error_handlers
 from src.infrastructure.controllers.session_http import SessionController
+from src.infrastructure.controllers.subsidiary_http import SubsidiaryController
 from src.infrastructure.repository.postgres_attendance_repository import (
     PostgresAttendanceRepository,
 )
@@ -62,6 +69,7 @@ from src.infrastructure.routes.attendance import build_attendance_router
 from src.infrastructure.routes.capacitation import build_capacitation_router
 from src.infrastructure.routes.employee import build_employee_router
 from src.infrastructure.routes.session import build_session_router
+from src.infrastructure.routes.subsidiary import build_subsidiary_router
 from src.infrastructure.repository.postgres_login_attempt_repository import (
     PostgresLoginAttemptRepository,
 )
@@ -158,6 +166,8 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         tokens,
         ChangePasswordUseCase(employees, hasher, revoked_tokens),
         authenticator,
+        TerminateEmployeeUseCase(employees),
+        ReinstateEmployeeUseCase(employees),
     )
 
     attendance_controller = AttendanceController(
@@ -173,6 +183,14 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         tokens,
     )
 
+    subsidiary_controller = SubsidiaryController(
+        ListSubsidiariesUseCase(subsidiaries),
+        ListRoomsUseCase(subsidiaries),
+        CreateRoomUseCase(subsidiaries),
+        UpdateRoomUseCase(subsidiaries),
+        authenticator,
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         yield
@@ -184,5 +202,6 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     app.include_router(build_employee_router(employee_controller))
     app.include_router(build_attendance_router(attendance_controller))
     app.include_router(build_capacitation_router(capacitation_controller))
+    app.include_router(build_subsidiary_router(subsidiary_controller))
     return app
 

@@ -119,158 +119,158 @@ Conventions for every task:
   - [x] 8.3 Add `employee/update` (`PATCH /employee/{id}`)
     - Name, personnel type, room, schedule, role, site. `require_manageable`, plus `require_assignable_role` when role or site change. Delete the empty `employee/room/transfer` and `employee/schedule/edit` scaffolds.
     - _Requirements: 4.8_
-  - [~] 8.4 Add `employee/terminate` and `employee/reinstate`
+  - [x] 8.4 Add `employee/terminate` and `employee/reinstate`
     - `POST` and `DELETE /employee/{id}/termination`. A Manager cannot terminate a Manager or a Director. Tests include that a token issued before the termination gets 401 afterwards.
     - _Requirements: 1.4, 4, 13.3_
-  - [~] 8.5 `catalog/list`, `ScheduleRepository`, `employee/schedule/read`
+  - [ ] 8.5 `catalog/list`, `ScheduleRepository`, `employee/schedule/read`
     - `GET /personnel-type`, `/role`, `/schedule`, `/incident/type` (incident type adapter is added in task 13.1; return the first three now) and `GET /employee/me/schedule` (empty result without a schedule).
     - _Requirements: 4.9, 10.6_
 
-- [ ] 9. Sites and rooms
-  - [~] 9.1 `SubsidiaryRepository` (fake and Postgres)
+- [x] 9. Sites and rooms
+  - [x] 9.1 `SubsidiaryRepository` (fake and Postgres)
     - `find_by_id`, `list(scope)` without site 0, `find_room`, `list_rooms(scope)` with assigned counts, `save_room`, `update_room`. Adapter tests including the unique room name.
     - _Requirements: 5.1, 5.2, 5.3_
-  - [~] 9.2 Use cases and routes
+  - [x] 9.2 Use cases and routes
     - `subsidiary/list`, `subsidiary/rooms/list`, `subsidiary/rooms/create`, `subsidiary/rooms/update` and `GET /subsidiary`, `GET /room`, `POST /room`, `PATCH /room/{id}`. Fill the empty scaffolds.
     - _Requirements: 5.1, 5.2, 5.3_
 
-- [~] 10. Checkpoint: personnel and structure
+- [ ] 10. Checkpoint: personnel and structure
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Phase 5. Attendance, offline sync and incidents
 
 - [ ] 11. Attendance domain and repository
-  - [~] 11.1 Domain pieces
+  - [ ] 11.1 Domain pieces
     - Rename `EmployeeAttendance` to `AttendanceEntry` with the new fields (reason required for `ABSENT`), add `work_calendar`, `arrival_status`, `can_exit`, `sync_window`, `RoomCoverage`, `SiteCoverage`. Update the existing tests.
     - _Requirements: 6.1, 6.2, 6.4, 6.7, 8.2, 8.3, 8.4, 12.5_
-  - [~] 11.2 Property tests
+  - [ ] 11.2 Property tests
     - Work date in the site's zone, coverage definition (design properties 4 and 5).
     - _Requirements: 6.7, 8.3, 8.4, 11.2, 12.7_
-  - [~] 11.3 `AttendanceRepository` and `AttendanceQuery`
+  - [ ] 11.3 `AttendanceRepository` and `AttendanceQuery`
     - `list_by_employees_on_day`, `find_by_client_uuids`, `save_all` (one transaction, unique-index errors translated); `day_sheet`, `history`, `coverage` as one statement each. Fakes enforce the same unique rules. Adapter tests including a concurrent duplicate (two connections).
     - _Requirements: 7.6, 7.8, 8.1, 9.1, 11.3, 18.1_
 
 - [ ] 12. Attendance use cases
-  - [~] 12.1 `attendance/me/arrive` and `attendance/me/exit`
+  - [ ] 12.1 `attendance/me/arrive` and `attendance/me/exit`
     - `POST /attendance/me` and `/attendance/me/exit`, `GET /attendance/me` (`attendance/me/list`). Server-computed status, `schedule_missing`, duplicate handling by `client_uuid`, exit requires an arrival.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.6, 12.1, 12.2_
-  - [~] 12.2 Update `attendance/record` and add `attendance/exit`
+  - [ ] 12.2 Update `attendance/record` and add `attendance/exit`
     - Group record by Coordinator (own room) or Manager (own site), `reason` rules, one `list_by_ids` query, all or nothing, 201 or 200 for all duplicates. `POST /attendance/exit` for others. An Employee gets 403.
     - _Requirements: 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
-  - [~] 12.3 Update `attendance/list`
+  - [ ] 12.3 Update `attendance/list`
     - Room sheets with `coverage`, `date`, `room_id`, `subsidiary_id`, scope per role (Coordinator own room, Manager own site, Director all).
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
-  - [~] 12.4 `attendance/history`
+  - [ ] 12.4 `attendance/history`
     - `GET /attendance/history`, date range of 92 days at most, filters, pagination, audit fields with the registering employee's name.
     - _Requirements: 9.1, 9.2, 9.3, 9.4_
-  - [~] 12.5 `attendance/coverage`
+  - [ ] 12.5 `attendance/coverage`
     - `GET /coverage`, incomplete sites first, fixed number of queries regardless of site count.
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
-  - [~] 12.6 Property test: no duplicate arrivals
+  - [ ] 12.6 Property test: no duplicate arrivals
     - Interleave group records, self arrivals and sync items for one employee and date (design property 7), against the test database.
     - _Requirements: 6.3, 7.6, 18.1_
 
 - [ ] 13. Incidents
-  - [~] 13.1 Adapters
+  - [ ] 13.1 Adapters
     - `IncidentRepository`, `IncidentQuery`, `IncidentTypeRepository` (Postgres, with `client_uuid` lookup and the joined registering name). Adapter tests.
     - _Requirements: 10.1, 10.3, 10.4_
-  - [~] 13.2 Update `incident/record` and `incident/list`
+  - [ ] 13.2 Update `incident/record` and `incident/list`
     - Description, `occurred_at`, `client_uuid` with idempotent replay, one `list_by_ids` query for all employees, scope through the policy, filters and pagination. Wire the router in `main.py` (not wired today).
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
 
 - [ ] 14. Offline sync
-  - [~] 14.1 `POST /sync` controller
+  - [ ] 14.1 `POST /sync` controller
     - Envelope validation (1 to 500 items, known types, `client_uuid` required), per-item call of the single-record use cases, per-item error mapping, 200 with `results`. Own transaction per item.
     - _Requirements: 12.3, 12.4, 12.6_
-  - [~] 14.2 End-to-end sync tests
+  - [ ] 14.2 End-to-end sync tests
     - One workday registered offline and uploaded in two batches, replay of the same body (all `duplicate`), an unauthorized item rejected without stopping the others, `occurred_at` out of window rejected, Monday record uploaded on Tuesday keeps Monday's work date.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.7_
-  - [~] 14.3 Property test: idempotent sync
+  - [ ] 14.3 Property test: idempotent sync
     - Same body twice gives the same stored rows (design property 6).
     - _Requirements: 12.2, 12.3_
 
-- [~] 15. Checkpoint: attendance, sync and incidents
+- [ ] 15. Checkpoint: attendance, sync and incidents
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Phase 6. Reports and overview
 
 - [ ] 16. Coordinator overview
-  - [~] 16.1 `CoordinatorQuery` and use cases
+  - [ ] 16.1 `CoordinatorQuery` and use cases
     - `coordinator/list` (`GET /coordinator`, with `incident_count` and `last_incident_at`) and `coordinator/incidents` (`GET /coordinator/{id}/incident`). A Coordinator caller gets 403. Adapter tests.
     - _Requirements: 17.1, 17.2_
 
 - [ ] 17. Reports and CSV
-  - [~] 17.1 `ReportQuery` (Postgres)
+  - [ ] 17.1 `ReportQuery` (Postgres)
     - `turnover` with `generate_series` over months, and four row iterators using server-side cursors with `itersize=1000`. Adapter tests with known data: hires, departures, absent days, headcount, a transfer.
     - _Requirements: 13.2, 13.3, 14.5_
-  - [~] 17.2 Report use cases
+  - [ ] 17.2 Report use cases
     - `report/turnover` (previous month by default, 24-month cap, `turnover_rate` in the domain) and `report/attendance`, `absences`, `incidents`, `personnel_changes` (92-day cap for attendance and absences), scope through `resolve_scope("report")`.
     - _Requirements: 13.1, 13.2, 13.4, 14.2, 14.4, 14.6_
-  - [~] 17.3 CSV encoder and `GET /report/{kind}`
+  - [ ] 17.3 CSV encoder and `GET /report/{kind}`
     - `controllers/csv_stream.py` (BOM, `\r\n`, formula guard, `Content-Disposition`), `StreamingResponse`, `format=csv` or the JSON envelope, a separate pool of 2 connections for exports. Tests: headers, quoting, injection guard, authorization errors before streaming starts, Coordinator and Employee get 403.
     - _Requirements: 14.1, 14.2, 14.3, 14.5, 14.6_
-  - [~] 17.4 Property tests
+  - [ ] 17.4 Property tests
     - CSV round trip and guard, turnover rate (design properties 8 and 10).
     - _Requirements: 13.2, 14.3_
 
 ## Phase 7. Courses and aliases
 
 - [ ] 18. Courses (management)
-  - [~] 18.1 Update models and adapters
+  - [ ] 18.1 Update models and adapters
     - `Capacitation` with `subsidiary_id`, `starts_at`, `due_at`; `EmployeeCapacitation` with `due_at` and `overdue`; `CapacitationRepository.list(scope)` with the creator name joined; `EmployeeCapacitationRepository` with `find_by_id`, `complete`, `list(filter, page)`, `list_for_employee`. Adapter tests for the pending unique index and the state check.
     - _Requirements: 15.1, 15.5, 15.6, 15.8_
-  - [~] 18.2 Update `capacitation/create`, `capacitation/list`, add `capacitation/get`
+  - [ ] 18.2 Update `capacitation/create`, `capacitation/list`, add `capacitation/get`
     - Dates validation, site rules (a Director without a site creates a Foundation-wide course), `course_scope` for reading. Wire `GET /capacitation` and `GET /capacitation/{id}`.
     - _Requirements: 15.1, 15.2, 15.3, 15.4_
-  - [~] 18.3 Update `capacitation/assign`, add `capacitation/assignment/list`
+  - [ ] 18.3 Update `capacitation/assign`, add `capacitation/assignment/list`
     - `require_course_target`, optional `due_at`, 409 only for a pending duplicate, `GET /capacitation/assignment` with filters and `overdue`.
     - _Requirements: 15.5, 15.6, 15.7, 15.8_
 
 - [ ] 19. Courses (employee view)
-  - [~] 19.1 `capacitation/me/list`, `me/get`, `me/complete`
+  - [ ] 19.1 `capacitation/me/list`, `me/get`, `me/complete`
     - `GET /capacitation/me` (pending by default), `GET /capacitation/me/{id}` (another employee's assignment gives 404), `POST /capacitation/me/{id}/completion` (409 when not pending). Fill the empty scaffolds.
     - _Requirements: 16.1, 16.2, 16.3_
 
 - [ ] 20. Role aliases
-  - [~] 20.1 `RoleAliasRepository` and use cases
+  - [ ] 20.1 `RoleAliasRepository` and use cases
     - Fake and Postgres adapter (`upsert`, `delete`, `list(scope)`), `role_alias/list`, `set`, `delete`, routes `GET /role-alias`, `PUT` and `DELETE /role-alias/{role_id}`. Roles that are not aliasable return 400. Tests that `role_alias` appears in `EmployeeView`, `/session`, coordinator lists and Director lists.
     - _Requirements: 17.3, 17.4, 17.5, 17.6_
 
-- [~] 21. Checkpoint: reports, courses and aliases
+- [ ] 21. Checkpoint: reports, courses and aliases
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Phase 8. Privacy
 
 - [ ] 22. Privacy notice and ARCO
-  - [~] 22.1 Notice and acceptance
+  - [ ] 22.1 Notice and acceptance
     - `PrivacyRepository`, `privacy/notice` (from configuration), `privacy/accept`, routes `GET /privacy/notice` and `POST /privacy/acceptance`. Connect `privacy_notice_accepted` in the profile.
     - _Requirements: 19.1, 19.2, 2.1_
-  - [~] 22.2 ARCO requests
+  - [ ] 22.2 ARCO requests
     - `ArcoRequestRepository`, `arco/create`, `arco/list_mine`, `arco/list`, `arco/resolve` and their routes. A closed request cannot change (409). Only a Director lists and resolves.
     - _Requirements: 19.3, 19.4, 19.5_
-  - [~] 22.3 Log hygiene test
+  - [ ] 22.3 Log hygiene test
     - Failed login, login and password change write no log record containing the password or the token.
     - _Requirements: 19.7_
 
 ## Phase 9. Verification and documentation
 
 - [ ] 23. Route permission test
-  - [~] 23.1 `tests/infrastructure/http/test_route_permissions.py`
+  - [ ] 23.1 `tests/infrastructure/http/test_route_permissions.py`
     - Table from requirements section 6. Every route has `x-permission` equal to the table. For real permissions, a token with all permissions except that one gets 403, and a token with only the other scope gets the scoped result.
     - _Requirements: 23.5, 1.2_
 
 - [ ] 24. Performance and scalability
-  - [~] 24.1 `tests/perf/test_perf.py` (marked `perf`, skipped by default)
+  - [ ] 24.1 `tests/perf/test_perf.py` (marked `perf`, skipped by default)
     - Load `load-test-seed.sql`; p95 of 10 sequential calls under 3 seconds for login, `POST /attendance` (20 records), `GET /attendance`, `GET /coverage`, `GET /employee`. Also check that the number of queries of `GET /coverage` does not change between 6 and 60 sites.
     - _Requirements: 11.3, 22.1, 22.2_
 
 - [ ] 25. Documentation
-  - [~] 25.1 `docs/API.v1.md`
+  - [ ] 25.1 `docs/API.v1.md`
     - Every endpoint of requirements section 6: access rule, rows per role, parameters, errors, new claims, composite response shapes. Remove the memory-mode notes.
     - _Requirements: 23.1_
-  - [~] 25.2 `docs/RBAC.md` version 4, `docs/DATA-PROTECTION.md`, `README.md`, steering files
+  - [ ] 25.2 `docs/RBAC.md` version 4, `docs/DATA-PROTECTION.md`, `README.md`, steering files
     - RBAC: permissions of migration 014, claims, token invalidation rule, closed questions. Data protection: personal data, purposes, measures, retention, ARCO procedure. README: required Postgres, variables, running tests with `TEST_POSTGRES_DSN`, perf tests. Steering: `structure.md` areas and the `AuthenticateUseCase` exception in `usecase-and-command.md`.
     - _Requirements: 19.6, 20.5, 23.2, 23.3_
 
-- [~] 26. Final checkpoint
+- [ ] 26. Final checkpoint
   - Ensure all tests pass, ask the user if questions arise.

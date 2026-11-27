@@ -257,3 +257,54 @@ Responses:
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: an employee belongs to another subsidiary.
 - 404 `NOT_FOUND`: the caller, an employee, or the incident type does not exist.
+
+## Subsidiary and room
+Site 0 (Null) and room 0 (Null) are never returned.
+```json
+{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City" }
+```
+Room:
+```json
+{ "id": 3, "subsidiary_id": 1, "name": "Sala 1", "required_personal": 4, "assigned_count": 2 }
+```
+`assigned_count` is the number of active employees currently assigned to the room. It appears only in the list.
+### GET - List sites
+`GET /subsidiary`. Requires `read.employee.local` or `read.employee.global` (`x-permission: read.employee.*`). A local caller gets their own site, a global caller gets every site.
+Responses:
+- 200 `data`: `{ "subsidiaries": [Subsidiary] }`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission.
+### GET - List rooms
+`GET /room`. Requires `read.employee.*`. Rooms ordered by id.
+Query:
+- `subsidiary_id` (optional, positive integer). A local caller may only give their own site.
+Responses:
+- 200 `data`: `{ "rooms": [Room] }`.
+- 400 `INVALID_REQUEST`: invalid `subsidiary_id`.
+- 401 `UNAUTHENTICATED`.
+- 403 `FORBIDDEN`: the caller lacks the permission, or asked for another site.
+### POST - Create room
+`POST /room`. Requires `write.employee.local` or `write.employee.global` (`x-permission: write.employee.*`).
+Request body:
+| Field               | Type    | Required | Notes                                                                 |
+|---------------------|---------|----------|-----------------------------------------------------------------------|
+| `name`              | string  | yes      | Not empty. Unique within the site.                                    |
+| `required_personal` | integer | yes      | 0 or more.                                                            |
+| `subsidiary_id`     | integer | no       | Positive. Defaults to the caller's site. Required for a Director.     |
+Responses:
+- 201 `data`: `{ "room": Room }` (without `assigned_count`).
+- 400 `INVALID_REQUEST`: malformed body, or a Director without `subsidiary_id`.
+- 401 `UNAUTHENTICATED`.
+- 403 `FORBIDDEN`: the caller lacks the permission, or the site is not theirs (local permission).
+- 404 `NOT_FOUND`: `subsidiary_id` does not exist.
+- 409 `CONFLICT`: the site already has a room with this name.
+### PATCH - Update room
+`PATCH /room/{id}`. Requires `write.employee.*`. The site of a room cannot change.
+Request body: `name` (string, not empty) and `required_personal` (integer, 0 or more). At least one is required.
+Responses:
+- 200 `data`: `{ "room": Room }`.
+- 400 `INVALID_REQUEST`: malformed body or no field to update.
+- 401 `UNAUTHENTICATED`.
+- 403 `FORBIDDEN`: the caller lacks the permission, or the room belongs to another site (local permission).
+- 404 `NOT_FOUND`: the room does not exist.
+- 409 `CONFLICT`: the site already has a room with this name.

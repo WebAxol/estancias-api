@@ -1,4 +1,5 @@
 """In-memory fakes of the domain ports, shared by use case tests."""
+from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from dataclasses import replace
@@ -32,7 +33,9 @@ from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.login_attempt_repository import LoginAttemptRepository
 from src.domain.ports.role_repository import RoleRepository
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
-from src.domain.models.subsidiary import Room, Subsidiary
+from src.application.errors import RoomNameTakenError
+from src.domain.models.access import Scope
+from src.domain.models.subsidiary import Room, RoomView, Subsidiary
 from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.token_issuer import TokenIssuer
@@ -276,16 +279,61 @@ class FakeRoleRepository(RoleRepository):
         role = self.find_by_id(role_id)
         return DEFAULT_PERMISSIONS[role.name] if role else frozenset()
 class FakeSubsidiaryRepository(SubsidiaryRepository):
-    def __init__(self, subsidiaries=(1, 2), rooms=((1, 1), (2, 2))) -> None:
-        """`subsidiaries` are ids; `rooms` are (room_id, subsidiary_id) pairs."""
+    def __init__(self, subsidiaries=(1, 2), rooms=((1, 1), (2, 2)), employees=None) -> None:
+        """`subsidiaries` are ids; `rooms` are (room_id, subsidiary_id) pairs.
+        `employees` (optional) is an EmployeeRepository used to count assigned employees."""
         self._subsidiaries = {i: Subsidiary(i, f"S{i}", "America/Mexico_City") for i in subsidiaries}
         self._rooms = {r: Room(r, s, f"R{r}") for r, s in rooms}
+        self._employees = employees
+        self._next_room_id = max(self._rooms, default=0) + 1
 
     def find_by_id(self, subsidiary_id: int) -> Subsidiary | None:
         return self._subsidiaries.get(subsidiary_id)
 
+    def list(self, scope: Scope) -> list[Subsidiary]:
+        return [
+            s for i, s in sorted(self._subsidiaries.items())
+            if i > 0 and (scope.subsidiary_id is None or i == scope.subsidiary_id)
+        ]
+
     def find_room(self, room_id: int) -> Room | None:
         return self._rooms.get(room_id)
+
+    def list_rooms(self, scope: Scope) -> list[RoomView]:
+        return [
+            RoomView(room=r, assigned_count=self._count(r.id))
+            for i, r in sorted(self._rooms.items())
+            if i > 0 and r.subsidiary_id > 0
+            and (scope.subsidiary_id is None or r.subsidiary_id == scope.subsidiary_id)
+            and (scope.room_id is None or i == scope.room_id)
+        ]
+
+    def save_room(self, room: Room, actor_id: int | None) -> Room:
+        self._check_name(room)
+        saved = Room(self._next_room_id, room.subsidiary_id, room.name, room.required_personal)
+        self._rooms[saved.id] = saved
+        self._next_room_id += 1
+        return saved
+
+    def update_room(self, room: Room, actor_id: int | None) -> None:
+        self._check_name(room)
+        current = self._rooms[room.id]
+        self._rooms[room.id] = Room(
+            room.id, current.subsidiary_id, room.name, room.required_personal
+        )
+
+    def _check_name(self, room: Room) -> None:
+        for other in self._rooms.values():
+            if (other.subsidiary_id == room.subsidiary_id and other.name == room.name
+                    and other.id != room.id):
+                raise RoomNameTakenError()
+
+    def _count(self, room_id: int) -> int:
+        if self._employees is None:
+            return 0
+        return len(
+            [e for e in self._employees.list_by_room(room_id) if e.terminated_at is None]
+        )
 
 
 class FakeClock(Clock):

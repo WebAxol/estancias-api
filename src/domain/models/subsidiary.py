@@ -14,3 +14,11 @@ class Room:
     subsidiary_id: int
     name: str
     required_personal: int = 0
+
+
+@dataclass(frozen=True)
+class RoomView:
+    """A room with the number of active employees currently assigned to it."""
+
+    room: Room
+    assigned_count: int

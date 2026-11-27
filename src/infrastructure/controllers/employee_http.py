@@ -17,6 +17,18 @@ from src.application.employee.update.update_command import UpdateEmployeeCommand
 from src.application.employee.update.update_usecase import UpdateEmployeeUseCase
 from src.application.employee.register.register_command import RegisterEmployeeCommand
 from src.application.employee.register.register_usecase import RegisterEmployeeUseCase
+from src.application.employee.terminate.terminate_command import (
+    TerminateEmployeeCommand,
+)
+from src.application.employee.terminate.terminate_usecase import (
+    TerminateEmployeeUseCase,
+)
+from src.application.employee.reinstate.reinstate_command import (
+    ReinstateEmployeeCommand,
+)
+from src.application.employee.reinstate.reinstate_usecase import (
+    ReinstateEmployeeUseCase,
+)
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.employee import Employee
 from src.domain.models.employee_view import EmployeeView
@@ -108,6 +120,8 @@ class EmployeeController:
         tokens: TokenIssuer,
         change_password: ChangePasswordUseCase,
         authenticator: AuthenticateUseCase,
+        terminate_employee: TerminateEmployeeUseCase,
+        reinstate_employee: ReinstateEmployeeUseCase,
     ) -> None:
         self._change_password = change_password
         self._authenticator = authenticator
@@ -116,6 +130,8 @@ class EmployeeController:
         self._get = get_employee
         self._update = update_employee
         self._tokens = tokens
+        self._terminate = terminate_employee
+        self._reinstate = reinstate_employee
 
     def register(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
@@ -215,5 +231,35 @@ class EmployeeController:
                 )
             )
             return success("password changed")
+
+        return respond(action)
+
+    def terminate(
+        self, authorization: str | None, employee_id: int, body: dict[str, Any]
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            command = TerminateEmployeeCommand(
+                principal=principal,
+                employee_id=employee_id,
+                reason=body.get("reason"),
+                terminated_at=_parse_optional_date(body.get("terminated_at")),
+            )
+            view = self._terminate.execute(command)
+            return success("employee terminated", {"employee": _view_to_dict(view)})
+
+        return respond(action)
+
+    def reinstate(
+        self, authorization: str | None, employee_id: int
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            command = ReinstateEmployeeCommand(
+                principal=principal,
+                employee_id=employee_id,
+            )
+            view = self._reinstate.execute(command)
+            return success("employee reinstated", {"employee": _view_to_dict(view)})
 
         return respond(action)

@@ -60,4 +60,19 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
     ):
         return controller.change_password(authorization, body)
 
+    @router.post("/{employee_id}/termination", openapi_extra=permission_extra("write.employee.*"))
+    def terminate_employee(
+        authorization: str | None = Header(None),
+        employee_id: int = ...,
+        body: dict[str, Any] = Body(...),
+    ):
+        return controller.terminate(authorization, employee_id, body)
+
+    @router.delete("/{employee_id}/termination", openapi_extra=permission_extra("write.employee.*"))
+    def reinstate_employee(
+        authorization: str | None = Header(None),
+        employee_id: int = ...,
+    ):
+        return controller.reinstate(authorization, employee_id)
+
     return router
