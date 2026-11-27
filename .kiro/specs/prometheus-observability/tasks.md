@@ -12,14 +12,14 @@ This plan implements Prometheus metrics collection for the FastAPI application t
   - Create empty `__init__.py` files for the metrics module
   - _Requirements: 1.1, 1.2, 7.1_
 
-- [ ] 2. Implement MetricsCollector component
+- [x] 2. Implement MetricsCollector component
   - [ ] 2.1 Create `src/infrastructure/metrics/prometheus_metrics.py` with MetricsCollector class
     - Define the three metric objects: `http_requests_total` (Counter), `http_request_duration_seconds` (Histogram), and `http_errors_total` (Counter)
     - Configure histogram buckets: `[0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0]`
     - Set correct metric names and label names according to specification
     - _Requirements: 1.3, 2.2, 2.3, 2.4, 2.5, 3.2, 3.3, 3.4, 4.2, 4.3, 4.4, 4.5, 4.6_
 
-  - [ ] 2.2 Implement `record_request()` method
+  - [x] 2.2 Implement `record_request()` method
     - Accept parameters: method (str), endpoint (str), status_code (int), duration (float)
     - Increment `http_requests_total` counter with appropriate labels
     - Observe duration in `http_request_duration_seconds` histogram
@@ -36,14 +36,14 @@ This plan implements Prometheus metrics collection for the FastAPI application t
     - Return metrics bytes and content type `CONTENT_TYPE_LATEST`
     - _Requirements: 5.2, 5.3, 5.4_
 
-  - [ ]* 2.5 Write unit tests for MetricsCollector
+  - [ ] 2.5 Write unit tests for MetricsCollector
     - Test metric names and label configurations
     - Test `record_request()` increments counters correctly
     - Test `classify_error_type()` returns correct error types
     - Test `generate_metrics()` returns valid Prometheus format
     - _Requirements: 1.3, 2.2, 3.2, 4.2_
 
-- [ ] 3. Implement MetricsMiddleware component
+- [~] 3. Implement MetricsMiddleware component
   - [ ] 3.1 Create `src/infrastructure/metrics/metrics_middleware.py` with MetricsMiddleware class
     - Extend `starlette.middleware.base.BaseHTTPMiddleware`
     - Accept `MetricsCollector` instance in constructor
