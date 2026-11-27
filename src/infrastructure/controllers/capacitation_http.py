@@ -25,6 +25,16 @@ from src.application.capacitation.get.get_command import GetCapacitationCommand
 from src.application.capacitation.get.get_usecase import GetCapacitationUseCase
 from src.application.capacitation.list.list_command import ListCapacitationsCommand
 from src.application.capacitation.list.list_usecase import ListCapacitationsUseCase
+from src.application.capacitation.me.complete.complete_command import (
+    CompleteMyAssignmentCommand,
+)
+from src.application.capacitation.me.complete.complete_usecase import (
+    CompleteMyAssignmentUseCase,
+)
+from src.application.capacitation.me.get.get_command import GetMyAssignmentCommand
+from src.application.capacitation.me.get.get_usecase import GetMyAssignmentUseCase
+from src.application.capacitation.me.list.list_command import ListMyAssignmentsCommand
+from src.application.capacitation.me.list.list_usecase import ListMyAssignmentsUseCase
 from src.application.errors import InvalidCommandError
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.capacitation import Capacitation
@@ -116,6 +126,9 @@ class CapacitationController:
         list_capacitations: ListCapacitationsUseCase,
         get_capacitation: GetCapacitationUseCase,
         list_assignments: ListAssignmentsUseCase,
+        list_mine: ListMyAssignmentsUseCase,
+        get_mine: GetMyAssignmentUseCase,
+        complete_mine: CompleteMyAssignmentUseCase,
         authenticator: AuthenticateUseCase,
     ) -> None:
         self._create = create
@@ -123,6 +136,9 @@ class CapacitationController:
         self._list = list_capacitations
         self._get = get_capacitation
         self._list_assignments = list_assignments
+        self._list_mine = list_mine
+        self._get_mine = get_mine
+        self._complete_mine = complete_mine
         self._authenticator = authenticator
 
     def create(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
@@ -223,6 +239,54 @@ class CapacitationController:
                     "assignments": [_assignment_view_to_dict(v) for v in result.items],
                     "total": result.total,
                 },
+            )
+
+        return respond(action)
+
+    def list_mine(self, authorization: str | None, pending: str | None) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            flag = _parse_optional_bool(pending, "pending")
+            views = self._list_mine.execute(
+                ListMyAssignmentsCommand(
+                    principal=principal, pending=True if flag is None else flag
+                )
+            )
+            return success(
+                "assignments listed",
+                {"assignments": [_assignment_view_to_dict(v) for v in views]},
+            )
+
+        return respond(action)
+
+    def get_mine(self, authorization: str | None, assignment_id: str) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            view = self._get_mine.execute(
+                GetMyAssignmentCommand(
+                    principal=principal,
+                    assignment_id=_parse_optional_int(assignment_id),
+                )
+            )
+            return success(
+                "assignment found", {"assignment": _assignment_view_to_dict(view)}
+            )
+
+        return respond(action)
+
+    def complete_mine(
+        self, authorization: str | None, assignment_id: str
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            view = self._complete_mine.execute(
+                CompleteMyAssignmentCommand(
+                    principal=principal,
+                    assignment_id=_parse_optional_int(assignment_id),
+                )
+            )
+            return success(
+                "assignment completed", {"assignment": _assignment_view_to_dict(view)}
             )
 
         return respond(action)

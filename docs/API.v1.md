@@ -401,6 +401,37 @@ Responses:
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: no read permission, or a local caller names another site.
 - 404 `NOT_FOUND`: the requested site does not exist.
+### GET - List own assignments
+`GET /capacitation/me`. Requires authentication (`x-permission: auth`). Returns the caller's assignments ordered by `id`. Only pending ones by default, `pending=false` returns all.
+
+Query parameters:
+| Parameter | Type    | Notes |
+|-----------|---------|-------|
+| `pending` | boolean | `true` (default) or `false`. |
+
+Each item is the same AssignmentView as in the assignment list.
+
+Responses:
+- 200 `data`: `{ "assignments": [AssignmentView] }`.
+- 400 `INVALID_REQUEST`: `pending` is not `true` or `false`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+### GET - Own assignment detail
+`GET /capacitation/me/{id}`. Requires authentication (`x-permission: auth`). Returns one of the caller's assignments with the course name and deadline.
+
+Responses:
+- 200 `data`: `{ "assignment": AssignmentView }`.
+- 400 `INVALID_REQUEST`: `id` is not a positive integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: the assignment does not exist or belongs to another employee.
+### POST - Complete own assignment
+`POST /capacitation/me/{id}/completion`. Requires authentication (`x-permission: auth`). Marks the caller's pending assignment as completed. `is_pending` becomes `false` and `accredited_at` is the server time. No body.
+
+Responses:
+- 200 `data`: `{ "assignment": AssignmentView }`.
+- 400 `INVALID_REQUEST`: `id` is not a positive integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 404 `NOT_FOUND`: the assignment does not exist or belongs to another employee.
+- 409 `CONFLICT`: the assignment is not pending.
 ## Incident
 ### Incident object
 ```json

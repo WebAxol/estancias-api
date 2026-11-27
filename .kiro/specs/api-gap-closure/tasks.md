@@ -226,8 +226,8 @@ Conventions for every task:
     - `require_course_target`, optional `due_at`, 409 only for a pending duplicate, `GET /capacitation/assignment` with filters and `overdue`.
     - _Requirements: 15.5, 15.6, 15.7, 15.8_
 
-- [ ] 19. Courses (employee view)
-  - [ ] 19.1 `capacitation/me/list`, `me/get`, `me/complete`
+- [x] 19. Courses (employee view)
+  - [x] 19.1 `capacitation/me/list`, `me/get`, `me/complete`
     - `GET /capacitation/me` (pending by default), `GET /capacitation/me/{id}` (another employee's assignment gives 404), `POST /capacitation/me/{id}/completion` (409 when not pending). Fill the empty scaffolds.
     - _Requirements: 16.1, 16.2, 16.3_
 

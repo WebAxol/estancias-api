@@ -44,6 +44,11 @@ from src.application.capacitation.create.create_usecase import (
 )
 from src.application.capacitation.get.get_usecase import GetCapacitationUseCase
 from src.application.capacitation.list.list_usecase import ListCapacitationsUseCase
+from src.application.capacitation.me.complete.complete_usecase import (
+    CompleteMyAssignmentUseCase,
+)
+from src.application.capacitation.me.get.get_usecase import GetMyAssignmentUseCase
+from src.application.capacitation.me.list.list_usecase import ListMyAssignmentsUseCase
 from src.application.catalog.list.list_usecase import ListCatalogUseCase
 from src.application.coordinator.incidents.incidents_usecase import (
     CoordinatorIncidentsUseCase,
@@ -287,6 +292,9 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         ListCapacitationsUseCase(capacitations, subsidiaries),
         GetCapacitationUseCase(capacitations, employees),
         ListAssignmentsUseCase(assignments, subsidiaries, clock),
+        ListMyAssignmentsUseCase(assignments, clock),
+        GetMyAssignmentUseCase(assignments, clock),
+        CompleteMyAssignmentUseCase(assignments, clock),
         authenticator,
     )
 

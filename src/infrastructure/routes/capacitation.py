@@ -50,6 +50,25 @@ def build_capacitation_router(controller: CapacitationController) -> APIRouter:
             is_pending, overdue, limit, offset,
         )
 
+    @router.get("/me", openapi_extra=permission_extra("auth"))
+    def list_my_assignments(
+        authorization: str | None = Header(None),
+        pending: str | None = Query(None),
+    ):
+        return controller.list_mine(authorization, pending)
+
+    @router.get("/me/{assignment_id}", openapi_extra=permission_extra("auth"))
+    def get_my_assignment(assignment_id: str, authorization: str | None = Header(None)):
+        return controller.get_mine(authorization, assignment_id)
+
+    @router.post(
+        "/me/{assignment_id}/completion", openapi_extra=permission_extra("auth")
+    )
+    def complete_my_assignment(
+        assignment_id: str, authorization: str | None = Header(None)
+    ):
+        return controller.complete_mine(authorization, assignment_id)
+
     # Declared last so the literal paths above (and later /me, /assignment) match first.
     @router.get("/{capacitation_id}", openapi_extra=permission_extra("read.capacitation.*"))
     def get_capacitation(capacitation_id: str, authorization: str | None = Header(None)):
