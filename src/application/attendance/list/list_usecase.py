@@ -7,7 +7,7 @@ from src.application.errors import (
     ForbiddenError,
 )
 from src.domain.models.employee import Employee
-from src.domain.models.employee_attendance import EmployeeAttendance
+from src.domain.models.attendance_entry import AttendanceEntry
 from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.clock import Clock
 from src.domain.ports.employee_repository import EmployeeRepository
@@ -23,7 +23,7 @@ class EmployeeAttendanceSummary:
     """
 
     employee: Employee
-    attendances: tuple[EmployeeAttendance, ...]
+    attendances: tuple[AttendanceEntry, ...]
 
 
 class ListAttendanceUseCase:

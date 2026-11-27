@@ -8,18 +8,18 @@ from src.application.attendance.list.list_usecase import (
     ListAttendanceUseCase,
 )
 from src.application.attendance.record.record_command import (
-    AttendanceEntry,
+    AttendanceRecordItem,
     RecordAttendanceCommand,
 )
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
 from src.application.errors import InvalidCommandError
-from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
+from src.domain.models.attendance_entry import AttendanceStatus, AttendanceEntry
 from src.domain.ports.token_issuer import TokenIssuer
 from src.infrastructure.controllers.employee_http import _employee_to_dict
 from src.infrastructure.controllers.http_common import authenticate_session, respond, success
 
 
-def _attendance_to_dict(attendance: EmployeeAttendance) -> dict[str, Any]:
+def _attendance_to_dict(attendance: AttendanceEntry) -> dict[str, Any]:
     return {
         "id": attendance.id,
         "employee_id": attendance.employee_id,
@@ -36,7 +36,7 @@ def _summary_to_dict(summary: EmployeeAttendanceSummary) -> dict[str, Any]:
     }
 
 
-def _parse_entries(body: dict[str, Any]) -> tuple[AttendanceEntry, ...]:
+def _parse_entries(body: dict[str, Any]) -> tuple[AttendanceRecordItem, ...]:
     records = body.get("records")
     if not isinstance(records, list):
         raise InvalidCommandError("records must be an array")
@@ -49,7 +49,11 @@ def _parse_entries(body: dict[str, Any]) -> tuple[AttendanceEntry, ...]:
             status = AttendanceStatus(raw_status)
         except ValueError:
             raise InvalidCommandError("status must be ON_TIME, LATE or ABSENT") from None
-        entries.append(AttendanceEntry(employee_id=record.get("employee_id"), status=status))
+        entries.append(AttendanceRecordItem(
+                employee_id=record.get("employee_id"),
+                status=status,
+                reason=record.get("reason"),
+            ))
     return tuple(entries)
 
 

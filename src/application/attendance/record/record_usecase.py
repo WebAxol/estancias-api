@@ -6,7 +6,7 @@ from src.application.errors import (
     ForbiddenError,
 )
 from src.domain.models.employee import RecordMetadata
-from src.domain.models.employee_attendance import EmployeeAttendance
+from src.domain.models.attendance_entry import AttendanceEntry
 from src.domain.policies.attendance_policy import blocks_new_record
 from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.clock import Clock
@@ -27,7 +27,7 @@ class RecordAttendanceUseCase:
         self._revoked_tokens = revoked_tokens
         self._clock = clock
 
-    def execute(self, command: RecordAttendanceCommand) -> list[EmployeeAttendance]:
+    def execute(self, command: RecordAttendanceCommand) -> list[AttendanceEntry]:
         """Record today's attendance for every employee in the command, all or nothing.
 
         Raises AuthenticationError when the session is expired or revoked,
@@ -78,9 +78,12 @@ class RecordAttendanceUseCase:
         )
         return self._attendances.save_all(
             [
-                EmployeeAttendance(
+                AttendanceEntry(
                     employee_id=entry.employee_id,
                     status=entry.status,
+                    reason=entry.reason,
+                    occurred_at=now,
+                    work_date=now.date(),
                     metadata=metadata,
                 )
                 for entry in command.entries

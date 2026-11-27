@@ -1,17 +1,18 @@
 from dataclasses import dataclass
 
 from src.application.errors import InvalidCommandError
-from src.domain.models.employee_attendance import AttendanceStatus
+from src.domain.models.attendance_entry import AttendanceStatus
 from src.domain.models.session import Session
 from src.domain.policies.attendance_policy import can_record_status
 
 
 @dataclass(frozen=True)
-class AttendanceEntry:
+class AttendanceRecordItem:
     """The status to record for one employee."""
 
     employee_id: int
     status: AttendanceStatus
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -23,7 +24,7 @@ class RecordAttendanceCommand:
     """
 
     session: Session
-    entries: tuple[AttendanceEntry, ...]
+    entries: tuple[AttendanceRecordItem, ...]
 
     def __post_init__(self) -> None:
         if not isinstance(self.session, Session):
@@ -32,7 +33,7 @@ class RecordAttendanceCommand:
             raise InvalidCommandError("entries must not be empty")
         seen: set[int] = set()
         for entry in self.entries:
-            if not isinstance(entry, AttendanceEntry):
+            if not isinstance(entry, AttendanceRecordItem):
                 raise InvalidCommandError("entries must contain attendance entries")
             if not _is_id(entry.employee_id):
                 raise InvalidCommandError("employee_id must be a positive integer")

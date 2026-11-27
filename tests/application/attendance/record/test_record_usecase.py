@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 
 from src.application.attendance.record.record_command import (
-    AttendanceEntry,
+    AttendanceRecordItem,
     RecordAttendanceCommand,
 )
 from src.application.attendance.record.record_usecase import RecordAttendanceUseCase
@@ -13,7 +13,7 @@ from src.application.errors import (
     EmployeeNotFoundError,
     ForbiddenError,
 )
-from src.domain.models.employee_attendance import AttendanceStatus as S
+from src.domain.models.attendance_entry import AttendanceStatus as S
 from tests.fakes import (
     NOW,
     FakeAttendanceRepository,
@@ -52,7 +52,9 @@ def usecase(revoked, attendances):
 def command(*pairs, session=None):
     return RecordAttendanceCommand(
         session=session or make_session(),
-        entries=tuple(AttendanceEntry(i, s) for i, s in pairs),
+        entries=tuple(
+            AttendanceRecordItem(i, s, "sick" if s is S.ABSENT else None) for i, s in pairs
+        ),
     )
 
 

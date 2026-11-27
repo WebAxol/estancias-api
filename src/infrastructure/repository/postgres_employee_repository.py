@@ -18,14 +18,14 @@ from src.infrastructure.repository.pg_errors import translate
 # The domain models it as None.
 _NO_ROOM = 0
 
-_COLUMNS = """
+EMPLOYEE_COLUMNS = """
     e.id, e.subsidiary_id, e.room_id, e.roleId, e.schedule_id, e.name, e.email,
     e.password_hash, e.personnel_type_id, e.hired_at, e.terminated_at,
     e.termination_reason
 """
-_SELECT = f"SELECT {_COLUMNS} FROM Employee e"
+_SELECT = f"SELECT {EMPLOYEE_COLUMNS} FROM Employee e"
 _VIEW_SELECT = f"""
-    SELECT {_COLUMNS}, r.name, ra.alias, pt.name
+    SELECT {EMPLOYEE_COLUMNS}, r.name, ra.alias, pt.name
     FROM Employee e
     JOIN Role r ON r.id = e.roleId
     JOIN PersonnelType pt ON pt.id = e.personnel_type_id
@@ -107,7 +107,7 @@ class PostgresEmployeeRepository(EmployeeRepository):
     def find_view(self, employee_id: int) -> EmployeeView | None:
         with self._pool.connection() as conn:
             row = conn.execute(f"{_VIEW_SELECT} WHERE e.id = %s", (employee_id,)).fetchone()
-        return _to_view(row) if row else None
+        return to_employee_view(row) if row else None
 
     def list_by_ids(self, employee_ids: list[int]) -> list[Employee]:
         if not employee_ids:
@@ -146,7 +146,7 @@ class PostgresEmployeeRepository(EmployeeRepository):
                 f"{_VIEW_SELECT}{where} ORDER BY e.id LIMIT %s OFFSET %s",
                 [*params, page.limit, page.offset],
             ).fetchall()
-        return PageResult(items=tuple(_to_view(r) for r in rows), total=total, page=page)
+        return PageResult(items=tuple(to_employee_view(r) for r in rows), total=total, page=page)
 
     def list_by_subsidiary(self, subsidiary_id: int) -> list[Employee]:
         return self._find_many(
@@ -220,7 +220,7 @@ def _to_employee(row: tuple) -> Employee:
     )
 
 
-def _to_view(row: tuple) -> EmployeeView:
+def to_employee_view(row: tuple) -> EmployeeView:
     role_name, role_alias, personnel_type_name = row[12:15]
     return EmployeeView(
         employee=_to_employee(row),

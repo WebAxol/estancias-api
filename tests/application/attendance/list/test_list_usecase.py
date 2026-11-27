@@ -9,7 +9,7 @@ from src.application.errors import (
     EmployeeNotFoundError,
     ForbiddenError,
 )
-from src.domain.models.employee_attendance import AttendanceStatus as S
+from src.domain.models.attendance_entry import AttendanceStatus as S
 from tests.fakes import (
     NOW,
     FakeAttendanceRepository,

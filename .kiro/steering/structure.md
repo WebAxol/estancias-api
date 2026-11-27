@@ -5,7 +5,7 @@ docs/API.v1.md                      HTTP API contract
 src/
   main.py                           Composition root (the only place that wires things together)
   domain/
-    models/                         Entities and value objects: employee, employee_attendance, session
+    models/                         Entities and value objects: employee, attendance_entry, session
     policies/                       Pure domain rules that span or refine models
     ports/                          Abstract contracts implemented by infrastructure
   application/

@@ -7,13 +7,14 @@ from dataclasses import replace
 from src.domain.models.capacitation import Capacitation
 from src.domain.models.employee import Employee, RecordMetadata
 from src.domain.models.employee_capacitation import EmployeeCapacitation
-from src.domain.models.employee_attendance import AttendanceStatus, EmployeeAttendance
+from src.domain.models.attendance_entry import AttendanceStatus, AttendanceEntry
 from src.domain.models.incident import Incident
 from src.domain.models.incident_type import IncidentType
 from src.domain.models.principal import Principal
 from src.domain.models.role import Role
 from src.domain.models.role_name import RoleName
 from src.domain.models.session import IssuedSession, Session
+from src.domain.ports.attendance_query import AttendanceQuery
 from src.domain.ports.attendance_repository import AttendanceRepository
 from src.domain.ports.capacitation_repository import CapacitationRepository
 from src.domain.ports.clock import Clock
@@ -33,7 +34,11 @@ from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.login_attempt_repository import LoginAttemptRepository
 from src.domain.ports.role_repository import RoleRepository
 from src.domain.ports.revoked_token_cache import RevokedTokenCache
-from src.application.errors import RoomNameTakenError
+from src.application.errors import (
+    AttendanceAlreadyRecordedError,
+    ClientUuidConflictError,
+    RoomNameTakenError,
+)
 from src.domain.models.access import Scope
 from src.domain.models.subsidiary import Room, RoomView, Subsidiary
 from src.domain.ports.subsidiary_repository import SubsidiaryRepository
@@ -145,24 +150,69 @@ class FakeEmployeeRepository(EmployeeRepository):
 
 
 class FakeAttendanceRepository(AttendanceRepository):
-    def __init__(self, *attendances: EmployeeAttendance) -> None:
-        self.items: list[EmployeeAttendance] = list(attendances)
+    """Enforces the unique rules of the database: one arrival and one exit per
+    employee and work date, and unique `client_uuid`. `save_all` is all or nothing."""
+
+    def __init__(self, *attendances: AttendanceEntry) -> None:
+        self.items: list[AttendanceEntry] = list(attendances)
         self.save_calls = 0
 
-    def list_by_employees_on_day(self, employee_ids, day):
+    def list_by_employees_on_day(self, employee_ids, work_date):
+        wanted = set(employee_ids)
         return [
-            a
-            for a in self.items
-            if a.employee_id in set(employee_ids) and a.registered_at.date() == day
+            a for a in self.items
+            if a.employee_id in wanted and a.work_date == work_date
         ]
+
+    def find_by_client_uuids(self, uuids):
+        wanted = set(uuids)
+        return [a for a in self.items if a.client_uuid in wanted]
 
     def save_all(self, attendances):
         self.save_calls += 1
-        stored = [
-            replace(a, id=500 + len(self.items) + i) for i, a in enumerate(attendances)
-        ]
+        taken = {
+            (a.employee_id, a.work_date, a.status is AttendanceStatus.EXITED)
+            for a in self.items
+        }
+        uuids = {a.client_uuid for a in self.items if a.client_uuid is not None}
+        stored = []
+        for i, a in enumerate(attendances):
+            key = (a.employee_id, a.work_date, a.status is AttendanceStatus.EXITED)
+            if key in taken:
+                raise AttendanceAlreadyRecordedError()
+            if a.client_uuid is not None and a.client_uuid in uuids:
+                raise ClientUuidConflictError()
+            taken.add(key)
+            if a.client_uuid is not None:
+                uuids.add(a.client_uuid)
+            stored.append(replace(a, id=500 + len(self.items) + i))
         self.items.extend(stored)
         return stored
+
+
+class FakeAttendanceQuery(AttendanceQuery):
+    """Returns the lists it is given and records the arguments of each call."""
+
+    def __init__(self, sheets=(), history=(), coverage=()) -> None:
+        self.sheets = list(sheets)
+        self.history_rows = list(history)
+        self.coverage_rows = list(coverage)
+        self.calls: list[tuple] = []
+
+    def day_sheet(self, scope, work_date):
+        self.calls.append(("day_sheet", scope, work_date))
+        return list(self.sheets)
+
+    def history(self, filter, page):
+        self.calls.append(("history", filter, page))
+        chosen = self.history_rows[page.offset:page.offset + page.limit]
+        return PageResult(
+            items=tuple(chosen), total=len(self.history_rows), page=page
+        )
+
+    def coverage(self, scope, work_date):
+        self.calls.append(("coverage", scope, work_date))
+        return list(self.coverage_rows)
 
 
 class FakeCapacitationRepository(CapacitationRepository):
@@ -484,12 +534,19 @@ def make_principal(
 
 def make_attendance(
     employee_id=11, status=AttendanceStatus.ON_TIME, at=NOW, **overrides
-) -> EmployeeAttendance:
+) -> AttendanceEntry:
     metadata = RecordMetadata(
         created_by=10, lastly_updated_by=10, created_at=at, lastly_updated_at=at
     )
-    return EmployeeAttendance(
-        employee_id=employee_id, status=status, metadata=metadata, **overrides
+    if status is AttendanceStatus.ABSENT:
+        overrides.setdefault("reason", "sick")
+    overrides.setdefault("work_date", at.date())
+    return AttendanceEntry(
+        employee_id=employee_id,
+        status=status,
+        occurred_at=at,
+        metadata=metadata,
+        **overrides,
     )
 
 

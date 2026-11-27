@@ -139,14 +139,14 @@ Conventions for every task:
 
 ## Phase 5. Attendance, offline sync and incidents
 
-- [ ] 11. Attendance domain and repository
-  - [ ] 11.1 Domain pieces
+- [x] 11. Attendance domain and repository
+  - [x] 11.1 Domain pieces
     - Rename `EmployeeAttendance` to `AttendanceEntry` with the new fields (reason required for `ABSENT`), add `work_calendar`, `arrival_status`, `can_exit`, `sync_window`, `RoomCoverage`, `SiteCoverage`. Update the existing tests.
     - _Requirements: 6.1, 6.2, 6.4, 6.7, 8.2, 8.3, 8.4, 12.5_
-  - [ ] 11.2 Property tests
+  - [x] 11.2 Property tests
     - Work date in the site's zone, coverage definition (design properties 4 and 5).
     - _Requirements: 6.7, 8.3, 8.4, 11.2, 12.7_
-  - [ ] 11.3 `AttendanceRepository` and `AttendanceQuery`
+  - [x] 11.3 `AttendanceRepository` and `AttendanceQuery`
     - `list_by_employees_on_day`, `find_by_client_uuids`, `save_all` (one transaction, unique-index errors translated); `day_sheet`, `history`, `coverage` as one statement each. Fakes enforce the same unique rules. Adapter tests including a concurrent duplicate (two connections).
     - _Requirements: 7.6, 7.8, 8.1, 9.1, 11.3, 18.1_
 

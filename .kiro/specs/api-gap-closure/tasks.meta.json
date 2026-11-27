@@ -742,6 +742,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061445
+      },
+      {
+        "executionId": "29b32e72-c472-4750-9082-60f2957d37d5",
+        "chatSessionId": "sess_f6644ad7-b832-442c-963e-b20630dc932b",
+        "timestamp": 1795738067721
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738149735
       }
     ],
     "11.1 Domain pieces": [
@@ -759,6 +769,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061591
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738149782
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738288626
       }
     ],
     "11.2 Property tests": [
@@ -776,6 +796,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061670
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738289017
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738316260
       }
     ],
     "11.3 `AttendanceRepository` and `AttendanceQuery`": [
@@ -793,6 +823,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730061766
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738316773
+      },
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738686027
       }
     ],
     "12.1 `attendance/me/arrive` and `attendance/me/exit`": [
@@ -1374,6 +1414,13 @@
         "executionId": "0cabdd89-8f5e-46ce-ae99-68ea84c688d4",
         "chatSessionId": "sess_e436ae07-2c1f-482a-bee0-fa0a1f3b3eee",
         "timestamp": 1795737973612
+      }
+    ],
+    "11. Attendance domain and repository": [
+      {
+        "executionId": "3a89100d-5e2c-4ea2-ad8d-ef6b58527a9c",
+        "chatSessionId": "sess_220eb999-f8ae-43dd-b327-311f8487011d",
+        "timestamp": 1795738686091
       }
     ]
   }
