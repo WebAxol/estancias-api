@@ -43,7 +43,7 @@ This plan implements Prometheus metrics collection for the FastAPI application t
     - Test `generate_metrics()` returns valid Prometheus format
     - _Requirements: 1.3, 2.2, 3.2, 4.2_
 
-- [~] 3. Implement MetricsMiddleware component
+- [x] 3. Implement MetricsMiddleware component
   - [ ] 3.1 Create `src/infrastructure/metrics/metrics_middleware.py` with MetricsMiddleware class
     - Extend `starlette.middleware.base.BaseHTTPMiddleware`
     - Accept `MetricsCollector` instance in constructor
@@ -70,14 +70,14 @@ This plan implements Prometheus metrics collection for the FastAPI application t
     - Return True for all other paths
     - _Requirements: 6.4_
 
-  - [ ]* 3.5 Write unit tests for MetricsMiddleware
+  - [ ] 3.5 Write unit tests for MetricsMiddleware
     - Test route template extraction for parameterized routes
     - Test that `/metrics` path is excluded from recording
     - Test duration measurement accuracy
     - Test middleware calls next handler correctly
     - _Requirements: 6.2, 6.3, 6.4, 9.3_
 
-- [ ] 4. Implement metrics endpoint
+- [x] 4. Implement metrics endpoint
   - [ ] 4.1 Create `src/infrastructure/routes/metrics.py` with `/metrics` endpoint
     - Define `build_metrics_router()` function accepting MetricsCollector
     - Create APIRouter with tag "observability"
