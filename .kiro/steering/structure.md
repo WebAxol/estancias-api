@@ -2,6 +2,8 @@
 
 ```
 docs/API.v1.md                      HTTP API contract
+docs/RBAC.md                        Permissions, roles, token claims
+docs/DATA-PROTECTION.md             Personal data, protection measures, ARCO procedure
 src/
   main.py                           Composition root (the only place that wires things together)
   domain/
@@ -18,7 +20,17 @@ src/
     routes/                         URL/method to controller mapping
 ```
 
-Areas today: `session/{login,logout}`, `employee/{register,list,schedule}`, `attendance/{record,list}`.
+Areas today (folders under `src/application/`):
+- `session/{authenticate,login,logout,profile}`
+- `employee/{register,list,get,update,room,terminate,reinstate,password,schedule}`
+- `attendance/{record,exit,me,list,history,coverage}`
+- `incident/{record,list}`
+- `capacitation/{create,list,get,assign,assignment,me}`
+- `report/{attendance,absences,incidents,personnel_changes,turnover}`
+- `coordinator/{list,incidents}`
+- `catalog/list`, `subsidiary/{list,rooms}`
+- `POST /sync` has no area: its controller (`infrastructure/controllers/sync_http.py`) calls the single-record attendance and incident use cases once per item.
+Planned by the api-gap-closure spec and not in the tree yet: `alias`, `privacy`, `arco/{create,list_mine,list,resolve}`. Add them here when created.
 
 ## Layout rules
 

@@ -16,7 +16,63 @@ Every response, including errors, is JSON with this shape:
 - Timestamps are ISO 8601 in UTC.
 
 ### Authentication
-Protected endpoints require `Authorization: Bearer <access_token>`, where the token comes from `POST /session`. The token is a JWT (HS256) with claims `sub` (employee id), `role` (role id), `jti` (token id), `iat` and `exp`. A missing, malformed, expired, or revoked token returns 401.
+Protected endpoints require `Authorization: Bearer <access_token>`, where the token comes from `POST /session`. The token is a JWT (HS256) with claims `sub` (employee id), `role` (role id), `role_name`, `subsidiary` (site id, omitted for the Director), `permissions` (sorted array), `jti` (token id), `iat` and `exp`. Permissions are read from the token, not from the database on each request.
+
+Checks run in this order: signature and expiry (401), revocation (401), the caller still exists and is not terminated (401), the required permission (403), the scope (403 or 404), then the domain rules. A token issued before a change of the caller's role, site, room or termination is rejected with 401, so the user logs in again. Revoked tokens are stored in the database and survive a restart.
+
+### Access rules
+`auth` means a valid token and no permission. `X.local` applies to the caller's own site. `X.global` applies to every site, and wins when both are held. For a list with an optional `subsidiary_id`:
+
+| Caller holds | `subsidiary_id` | Result |
+|---|---|---|
+| `X.global` | absent | Every site. |
+| `X.global` | present | That site. 404 when it does not exist. |
+| `X.local` only | absent or the caller's site | The caller's site. |
+| `X.local` only | another site | 403 `FORBIDDEN`. |
+| neither | any | 403 `FORBIDDEN`. |
+
+A write on an employee of another site returns 403 under a local permission, and 404 when the target does not exist. A 403 never reveals whether the target exists.
+
+Rows each role receives in the main lists:
+
+| List | Employee | Coordinator | Manager | Director |
+|---|---|---|---|---|
+| `GET /employee` | 403 | own site | own site | every site |
+| `GET /attendance` | 403 (use `/attendance/me`) | own room | every room of own site | every site |
+| `GET /attendance/history` | 403 | own room | own site | every site |
+| `GET /incident` | 403 | own site | own site | every site |
+| `GET /coverage` | 403 | own site | own site | every site |
+| `GET /capacitation` | 403 (use `/capacitation/me`) | own site and Foundation-wide | own site and Foundation-wide | every course |
+| `GET /capacitation/assignment` | 403 | own site | own site | every site |
+| `GET /coordinator` | 403 | 403 | own site | every site |
+| `GET /report/{kind}` | 403 | 403 | own site | every site |
+
+### Endpoint index
+| Method and path | Permission (`x-permission`) |
+|---|---|
+| `POST /session` | public (throttled per email) |
+| `GET /session`, `DELETE /session` | `auth` |
+| `PUT /employee/me/password`, `GET /employee/me/schedule` | `auth` |
+| `GET /employee`, `GET /employee/{id}` | `read.employee.*` |
+| `POST /employee`, `PATCH /employee/{id}`, `POST` and `DELETE /employee/{id}/termination` | `write.employee.*` |
+| `GET /personnel-type`, `GET /role`, `GET /schedule`, `GET /incident/type` | `auth` |
+| `GET /subsidiary`, `GET /room` | `read.employee.*` |
+| `POST /room`, `PATCH /room/{id}` | `write.employee.*` |
+| `POST /attendance/me`, `POST /attendance/me/exit` | `write.attendance.local` |
+| `GET /attendance/me` | `auth` |
+| `POST /attendance`, `POST /attendance/exit` | `write.attendance.local` (Coordinator or Manager) |
+| `GET /attendance`, `GET /attendance/history`, `GET /coverage` | `read.attendance.*` |
+| `POST /incident` | `write.incident.local` |
+| `GET /incident` | `read.incident.*` |
+| `GET /coordinator`, `GET /coordinator/{id}/incident` | `read.coordinator.*` |
+| `POST /sync` | per item |
+| `GET /report/{kind}` | `read.report.*` |
+| `POST /capacitation` | `write.capacitation.*` |
+| `GET /capacitation`, `GET /capacitation/{id}` | `read.capacitation.*` |
+| `POST /capacitation/assignment` | `write.employee_capacitation.local` |
+| `GET /capacitation/assignment` | `read.employee_capacitation.*` |
+| `GET /capacitation/me`, `GET /capacitation/me/{id}`, `POST /capacitation/me/{id}/completion` | `auth` |
+
 
 ### Error codes
 | HTTP | `error.code`         | Meaning                                              |
@@ -27,7 +83,13 @@ Protected endpoints require `Authorization: Bearer <access_token>`, where the to
 | 404  | `NOT_FOUND`          | Referenced resource (or the route) does not exist.   |
 | 405  | `METHOD_NOT_ALLOWED` | Method not supported on this route.                  |
 | 409  | `CONFLICT`           | The resource already exists, or the operation duplicates an existing record. |
+| 429  | `TOO_MANY_ATTEMPTS`  | Login throttled for the email.                       |
 | 500  | `INTERNAL_ERROR`     | Unexpected failure. No internal details are exposed. |
+
+Database constraint violations (unique, check, foreign key) are returned as 409 or 400, never as 500. A path id that is not an integer returns 400.
+
+### List pages
+Lists that accept `limit` (default 200, 1 to 1000) and `offset` (default 0) return `total`, the number of all matches. The order is stable, by id or by date then id. An invalid `limit` or `offset` returns 400.
 
 ### Employee object
 ```json
@@ -36,17 +98,19 @@ Protected endpoints require `Authorization: Bearer <access_token>`, where the to
   "name": "Ana Lopez",
   "email": "ana@example.com",
   "role_id": 2,
+  "role_name": "Coordinator",
+  "role_alias": null,
+  "personnel_type_id": 0,
   "subsidiary_id": 1,
   "room_id": null,
-  "schedule_id": null
+  "schedule_id": null,
+  "hired_at": "2025-01-01",
+  "terminated_at": null
 }
 ```
-`password_hash` is never returned.
+`role_alias` is the alias of the employee's own site, `null` when none. `password_hash` is never returned.
 
 ## Session
-
-### GET - Info
-Not implemented yet.
 
 ### POST - Login
 `POST /session`. Public.
@@ -58,7 +122,7 @@ Request body:
 | `password` | string | yes      | Not empty.                 |
 
 Responses:
-- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string, "profile": object }`. `profile` has `employee_id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `subsidiary_id`, `subsidiary_name`, `room_id`, `permissions` and `privacy_notice_accepted`.
+- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string, "profile": object }`. `profile` has `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `room_id` and `permissions`.
 - 400 `INVALID_REQUEST`: malformed body or invalid field.
 - 401 `UNAUTHENTICATED`: unknown email, wrong password or terminated employee (same message for all).
 - 429 `TOO_MANY_ATTEMPTS`: 5 failed attempts for the email within 15 minutes.
@@ -67,7 +131,7 @@ Responses:
 `GET /session`. Requires authentication (`x-permission: auth`). No body. Returns the caller's profile, the same object as `profile` in the login response.
 
 Responses:
-- 200 `data`: `profile` object with `employee_id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `subsidiary_id`, `subsidiary_name`, `room_id`, `permissions` and `privacy_notice_accepted`.
+- 200 `data`: `profile` object with `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `room_id` and `permissions`.
 - 401 `UNAUTHENTICATED`: missing, invalid, expired or revoked token, terminated employee, or a role, site or room change after the token was issued.
 
 ### DELETE - Logout
@@ -80,16 +144,84 @@ Responses:
 ## Employee
 
 ### GET - List
-`GET /employee`. Requires authentication. Returns the employees of the caller's subsidiary.
+`GET /employee`. Requires `read.employee.local` or `read.employee.global` (`x-permission: read.employee.*`).
 
-Query:
-- `subsidiary_id` (optional, positive integer). Lists that subsidiary instead.
+Rows per role: a Coordinator and a Manager get their own site, a Director gets every site (or the one in `subsidiary_id`). An Employee gets 403.
+
+Query parameters (all optional):
+| Parameter           | Type    | Notes |
+|---------------------|---------|-------|
+| `subsidiary_id`     | integer | Positive. A local caller may only name their own site. |
+| `room_id`           | integer | Positive. |
+| `personnel_type_id` | integer | Positive. |
+| `role_id`           | integer | Positive. |
+| `active`            | boolean | `true` (default) hides terminated employees, `false` returns only them. |
+| `limit`, `offset`   | integer | Default 200 and 0. `limit` from 1 to 1000. |
 
 Responses:
-- 200 `data`: `{ "employees": [Employee] }` (empty list when there are none).
-- 400 `INVALID_REQUEST`: invalid `subsidiary_id`.
+- 200 `data`: `{ "employees": [Employee], "total": 0 }`. `total` counts all matches, not only the page.
+- 400 `INVALID_REQUEST`: invalid filter or page.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 404 `NOT_FOUND`: caller no longer exists.
+- 403 `FORBIDDEN`: the caller lacks the permission, or a local caller names another site.
+- 404 `NOT_FOUND`: the requested site does not exist.
+
+### GET - Detail
+`GET /employee/{id}`. Requires `read.employee.*`. Same scope as the list.
+
+Responses:
+- 200 `data`: `{ "employee": Employee }`.
+- 400 `INVALID_REQUEST`: `id` is not an integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission, or the employee belongs to another site (local permission).
+- 404 `NOT_FOUND`: the employee does not exist.
+
+### PATCH - Update
+`PATCH /employee/{id}`. Requires `write.employee.local` or `write.employee.global` (`x-permission: write.employee.*`). Updates an employee, including room transfer and schedule change.
+
+Access rule: the role and site rule of "POST - Register" applies to the employee's current role and site, and to the new role and site when they change. A Manager can only manage an Employee or a Coordinator of their own site, and cannot move anyone to another site. A Director can manage any role and site. Employees and Coordinators get 403.
+
+Request body: at least one of the fields below.
+| Field               | Type    | Notes |
+|---------------------|---------|-------|
+| `name`              | string  | |
+| `personnel_type_id` | integer | Positive. |
+| `room_id`           | integer | Positive. Must belong to the employee's site after the update. |
+| `schedule_id`       | integer | Positive. |
+| `role_id`           | integer | Positive. Subject to the assignment rule. |
+| `subsidiary_id`     | integer | Positive. Only a Director (global permission) can change it. |
+
+Responses:
+- 200 `data`: `{ "employee": Employee }`.
+- 400 `INVALID_REQUEST`: malformed body, no field to update, or an invalid value.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission, or the target, new role or new site breaks the assignment rule.
+- 404 `NOT_FOUND`: the employee or the new site does not exist, or the new room does not exist or is not in the employee's site.
+
+### POST - Terminate
+`POST /employee/{id}/termination`. Requires `write.employee.*`. Same access rule as the update. A Manager cannot terminate a Manager or a Director.
+
+Request body:
+| Field           | Type   | Required | Notes |
+|-----------------|--------|----------|-------|
+| `reason`        | string | yes      | Not blank. At most 255 characters. |
+| `terminated_at` | string | no       | `YYYY-MM-DD`. Default today. Not before `hired_at`. |
+
+Responses:
+- 200 `data`: `{ "employee": Employee }` with `terminated_at` set. A terminated employee can no longer log in, and their tokens are rejected with 401.
+- 400 `INVALID_REQUEST`: invalid body, date before `hired_at`, or the employee is already terminated.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission, or cannot manage the target.
+- 404 `NOT_FOUND`: the employee does not exist.
+
+### DELETE - Reinstate
+`DELETE /employee/{id}/termination`. Requires `write.employee.*`. Same access rule as the termination. No body. Clears the termination.
+
+Responses:
+- 200 `data`: `{ "employee": Employee }` with `terminated_at` `null`.
+- 400 `INVALID_REQUEST`: the employee is not terminated, or `id` is not an integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission, or cannot manage the target.
+- 404 `NOT_FOUND`: the employee does not exist.
 
 ### GET - Own schedule
 `GET /employee/me/schedule`. Requires authentication. Returns the caller's schedule.
@@ -221,24 +353,48 @@ Site coverage:
 ```
 The numbers are the sums over the site's rooms (same definitions as the room `coverage` of `GET /attendance`). `complete` is `true` when no room is below its minimum, so a site with no minimums is complete. `assigned` uses the employees' current rooms, so a past `date` reflects today's room assignments.
 ### POST - Record
-`POST /attendance`. Requires authentication. Records today's attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved.
+`POST /attendance`. Requires `write.attendance.local` (`x-permission: write.attendance.local`), and the role Coordinator or Manager. Records attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved. It runs in one transaction.
+
+Access rule: a Coordinator can record only employees of their own room, a Manager any employee of their site. An Employee gets 403 and uses `POST /attendance/me`. A Director has no write permission and gets 403.
 
 Request body:
-| Field                  | Type    | Required | Notes                                              |
-|------------------------|---------|----------|----------------------------------------------------|
-| `records`              | array   | yes      | Not empty. Each employee at most once.             |
-| `records[].employee_id`| integer | yes      | Positive. Must exist and belong to the caller's subsidiary and room. |
-| `records[].status`     | string  | yes      | `ON_TIME`, `LATE` or `ABSENT`. `EXITED` is reserved and rejected. |
+| Field                    | Type    | Required | Notes |
+|--------------------------|---------|----------|-------|
+| `records`                | array   | yes      | Not empty. Each employee at most once. |
+| `records[].employee_id`  | integer | yes      | Positive. Must exist and be in the caller's scope. |
+| `records[].status`       | string  | yes      | `ON_TIME`, `LATE` or `ABSENT`. `EXITED` is rejected (use the exit endpoints). |
+| `records[].reason`       | string  | for `ABSENT` | Not blank for `ABSENT`, optional for `LATE`. At most 255 characters. |
+| `records[].occurred_at`  | string  | no       | ISO 8601 with time zone. Default: server time. At most 7 days in the past and 5 minutes in the future. |
+| `records[].client_uuid`  | string  | no       | UUID that makes the item idempotent. |
 
-An employee cannot have two records on the same day (UTC date), unless one of them is `EXITED`. `registered_by` and `registered_at` come from the caller and the server clock.
+The work date comes from `occurred_at` in the site's time zone. An employee cannot have two arrival records (`ON_TIME`, `LATE` or `ABSENT`) for the same work date. `registered_by` and `registered_at` come from the caller and the server clock.
 
 Responses:
-- 201 `data`: `{ "attendances": [Attendance] }`, in request order.
-- 400 `INVALID_REQUEST`: malformed body, empty or repeated entries, invalid field or status.
+- 201 `data`: `{ "attendances": [Attendance], "duplicates": [employee_id] }`, in request order. `duplicates` lists the employees whose `client_uuid` was already stored, so nothing new was created for them.
+- 200 `data`: same shape, when every item was a duplicate.
+- 400 `INVALID_REQUEST`: malformed body, empty or repeated entries, invalid field or status, `ABSENT` without `reason`, or `occurred_at` outside the accepted window.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 403 `FORBIDDEN`: the caller has no room, or an employee belongs to another subsidiary or room.
-- 404 `NOT_FOUND`: the caller or a listed employee does not exist.
-- 409 `CONFLICT`: an employee already has a non-`EXITED` record today.
+- 403 `FORBIDDEN`: the caller lacks the permission or is an Employee, or an employee belongs to another site, or (Coordinator) another room.
+- 404 `NOT_FOUND`: a listed employee does not exist.
+- 409 `CONFLICT`: an employee already has an arrival record for the work date, or a `client_uuid` belongs to another record.
+
+### POST - Exit (group)
+`POST /attendance/exit`. Same permission, access rule and scope as the group record. Records an `EXITED` entry for each listed employee, all or nothing.
+
+Request body:
+| Field           | Type  | Required | Notes |
+|-----------------|-------|----------|-------|
+| `employee_ids`  | array of integers | yes | Not empty, no repeated ids. |
+| `occurred_at`   | string | no      | ISO 8601 with time zone, applies to every employee. Same window as above. |
+| `client_uuids`  | array of strings | no | UUIDs, one per employee and as long as `employee_ids`. |
+
+Responses:
+- 201 `data`: `{ "attendances": [Attendance], "duplicates": [employee_id] }`. 200 when every item was a duplicate.
+- 400 `INVALID_REQUEST`: malformed body, empty or repeated ids, invalid `client_uuids`, or `occurred_at` outside the window.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission or is an Employee, or an employee is outside the caller's scope.
+- 404 `NOT_FOUND`: a listed employee does not exist.
+- 409 `CONFLICT`: an employee has no arrival (`ON_TIME` or `LATE`) that day, already has an exit, or a `client_uuid` belongs to another record.
 
 ### POST - Arrive (self)
 `POST /attendance/me`. Requires `write.attendance.local`. Records an arrival for the caller only. The server computes the status: `ON_TIME` up to 10 minutes (`LATE_GRACE_MINUTES`) after the shift start of the caller's schedule for that weekday in the site's time zone, `LATE` after that. When the caller has no schedule, or the schedule has no entry for that weekday, the status is `ON_TIME` and `schedule_missing` is `true`.

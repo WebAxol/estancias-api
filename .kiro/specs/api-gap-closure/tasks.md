@@ -264,11 +264,11 @@ Conventions for every task:
     - Load `load-test-seed.sql`; p95 of 10 sequential calls under 3 seconds for login, `POST /attendance` (20 records), `GET /attendance`, `GET /coverage`, `GET /employee`. Also check that the number of queries of `GET /coverage` does not change between 6 and 60 sites.
     - _Requirements: 11.3, 22.1, 22.2_
 
-- [ ] 25. Documentation
-  - [ ] 25.1 `docs/API.v1.md`
+- [x] 25. Documentation
+  - [x] 25.1 `docs/API.v1.md`
     - Every endpoint of requirements section 6: access rule, rows per role, parameters, errors, new claims, composite response shapes. Remove the memory-mode notes.
     - _Requirements: 23.1_
-  - [ ] 25.2 `docs/RBAC.md` version 4, `docs/DATA-PROTECTION.md`, `README.md`, steering files
+  - [x] 25.2 `docs/RBAC.md` version 4, `docs/DATA-PROTECTION.md`, `README.md`, steering files
     - RBAC: permissions of migration 014, claims, token invalidation rule, closed questions. Data protection: personal data, purposes, measures, retention, ARCO procedure. README: required Postgres, variables, running tests with `TEST_POSTGRES_DSN`, perf tests. Steering: `structure.md` areas and the `AuthenticateUseCase` exception in `usecase-and-command.md`.
     - _Requirements: 19.6, 20.5, 23.2, 23.3_
 
