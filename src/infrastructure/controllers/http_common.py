@@ -65,16 +65,22 @@ def failure(message: str, code: str, status: int) -> JSONResponse:
     return JSONResponse(body, status_code=status)
 
 
+def map_error(exc: Exception) -> tuple[str, str, int]:
+    """Return `(message, code, status)` for an exception. Unknown errors are logged
+    and reported as INTERNAL_ERROR without details."""
+    for error_type, status, code in _ERROR_MAP:
+        if isinstance(exc, error_type):
+            return str(exc), code, status
+    logger.error("Unhandled error", exc_info=exc)
+    return "internal server error", "INTERNAL_ERROR", 500
+
+
 def respond(action: Callable[[], JSONResponse]) -> JSONResponse:
     """Run `action` and translate application and domain errors into HTTP responses."""
     try:
         return action()
     except Exception as exc:
-        for error_type, status, code in _ERROR_MAP:
-            if isinstance(exc, error_type):
-                return failure(str(exc), code, status)
-        logger.exception("Unhandled error")
-        return failure("internal server error", "INTERNAL_ERROR", 500)
+        return failure(*map_error(exc))
 
 
 def bearer_token(authorization: str | None) -> str:

@@ -69,7 +69,6 @@ def test_manager_reinstates_employee_in_own_site(usecase):
     assert view.employee.terminated_at is None
     assert view.employee.termination_reason is None
 
-
 def test_manager_reinstates_coordinator_in_own_site(usecase):
     view = reinstate(usecase, RoleName.MANAGER, 11)
     assert view.employee.terminated_at is None

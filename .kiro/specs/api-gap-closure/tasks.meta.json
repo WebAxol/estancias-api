@@ -1081,6 +1081,11 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062456
+      },
+      {
+        "executionId": "64449166-5fa2-4718-b672-e4144d620074",
+        "chatSessionId": "sess_91ddec8b-e642-4d72-9daa-db9dc424fb70",
+        "timestamp": 1795742966793
       }
     ],
     "14.2 End-to-end sync tests": [
@@ -1098,6 +1103,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062542
+      },
+      {
+        "executionId": "64449166-5fa2-4718-b672-e4144d620074",
+        "chatSessionId": "sess_91ddec8b-e642-4d72-9daa-db9dc424fb70",
+        "timestamp": 1795743145946
+      },
+      {
+        "executionId": "64449166-5fa2-4718-b672-e4144d620074",
+        "chatSessionId": "sess_91ddec8b-e642-4d72-9daa-db9dc424fb70",
+        "timestamp": 1795743317295
       }
     ],
     "14.3 Property test: idempotent sync": [
@@ -1115,6 +1130,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062629
+      },
+      {
+        "executionId": "64449166-5fa2-4718-b672-e4144d620074",
+        "chatSessionId": "sess_91ddec8b-e642-4d72-9daa-db9dc424fb70",
+        "timestamp": 1795743317951
+      },
+      {
+        "executionId": "64449166-5fa2-4718-b672-e4144d620074",
+        "chatSessionId": "sess_91ddec8b-e642-4d72-9daa-db9dc424fb70",
+        "timestamp": 1795743650601
       }
     ],
     "15. Checkpoint: attendance, sync and incidents": [
@@ -1149,6 +1174,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062786
+      },
+      {
+        "executionId": "0897fd74-4b76-4121-b10b-8b55c6c2050a",
+        "chatSessionId": "sess_c5b82a31-38ba-4696-b590-d02f2c34ca63",
+        "timestamp": 1795744376254
+      },
+      {
+        "executionId": "0897fd74-4b76-4121-b10b-8b55c6c2050a",
+        "chatSessionId": "sess_c5b82a31-38ba-4696-b590-d02f2c34ca63",
+        "timestamp": 1795744561868
       }
     ],
     "17.1 `ReportQuery` (Postgres)": [
@@ -1528,6 +1563,20 @@
         "executionId": "cb5ff762-1dc7-43a7-9fa2-7d905ff7787d",
         "chatSessionId": "sess_1e0465d1-02c0-4948-a748-6c29f855baab",
         "timestamp": 1795742779319
+      }
+    ],
+    "14. Offline sync": [
+      {
+        "executionId": "64449166-5fa2-4718-b672-e4144d620074",
+        "chatSessionId": "sess_91ddec8b-e642-4d72-9daa-db9dc424fb70",
+        "timestamp": 1795743650723
+      }
+    ],
+    "16. Coordinator overview": [
+      {
+        "executionId": "0897fd74-4b76-4121-b10b-8b55c6c2050a",
+        "chatSessionId": "sess_c5b82a31-38ba-4696-b590-d02f2c34ca63",
+        "timestamp": 1795744562037
       }
     ]
   }

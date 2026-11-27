@@ -263,6 +263,32 @@ Responses:
 - 200 `data`: `{ "attendances": [Attendance] }`.
 - 400 `INVALID_REQUEST`: `date` is not `YYYY-MM-DD`.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+## Sync
+### POST - Upload offline records
+`POST /sync`. Requires authentication (`x-permission: per item`). Uploads records made offline. Each item is processed on its own, by the same use case as its single endpoint, so the permission and scope rules are the same. Each item has its own transaction: a rejected item does not undo or stop the others.
+Request body:
+| Field                | Type   | Required | Notes                                                  |
+|----------------------|--------|----------|--------------------------------------------------------|
+| `items`              | array  | yes      | 1 to 500 objects (`SYNC_MAX_ITEMS`).                   |
+| `items[].type`       | string | yes      | `attendance`, `attendance_self`, `attendance_exit` or `incident`. |
+| `items[].client_uuid`| string | yes      | UUID. Required so that a retried upload never duplicates a record. |
+| `items[].occurred_at`| string | no       | Device time, ISO 8601 with time zone. At most 7 days in the past and 5 minutes in the future. |
+
+Item types and their other fields:
+- `attendance`: one group entry, same fields as an element of `records` in `POST /attendance` (`employee_id`, `status`, `reason`). Same permission and scope as that endpoint.
+- `attendance_self`: the caller's own arrival, same as `POST /attendance/me`.
+- `attendance_exit`: the caller's own exit (`POST /attendance/me/exit`) or, with `employee_id`, another employee's exit (`POST /attendance/exit`).
+- `incident`: same fields as `POST /incident` (`incident_type_id`, `employee_ids`, `description`).
+
+The work date of each record comes from its `occurred_at`, so a record made on Monday and uploaded on Tuesday belongs to Monday.
+
+Responses:
+- 200 `data`: `{ "results": [Result] }`, one per item in request order. A `Result` is `{ "index": 0, "client_uuid": "...", "status": "created" | "duplicate" | "rejected", ... }`:
+  - `created` and `duplicate` carry `data` with the stored record: `{ "attendance": Attendance }` (arrival also has `schedule_missing`) or `{ "incident": Incident }`. `duplicate` means the `client_uuid` was already stored, and nothing new was created.
+  - `rejected` carries `error`: `{ "code": "FORBIDDEN", "message": "..." }`. The codes are those of the single endpoint: `INVALID_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, or `INTERNAL_ERROR`.
+- 400 `INVALID_REQUEST`: `items` missing, empty, not an array or over 500 elements; an item that is not an object, has an unknown `type`, or has no `client_uuid`. Nothing is processed.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+
 ## Capacitation
 ### Capacitation object
 ```json
@@ -371,6 +397,30 @@ Responses:
 - 403 `FORBIDDEN`: the caller lacks the permission, or an employee belongs to another site.
 - 404 `NOT_FOUND`: an employee or the incident type does not exist.
 - 409 `CONFLICT`: the `client_uuid` belongs to an incident of another caller.
+## Coordinator
+Both endpoints require `read.coordinator.local` or `read.coordinator.global` (`x-permission: read.coordinator.*`). A Manager sees the coordinators of their own site, a Director sees every site. A Coordinator or an Employee gets 403.
+### GET - List coordinators
+`GET /coordinator`. Active employees with the Coordinator role, ordered by name. Terminated coordinators are left out.
+Query parameters (all optional):
+| Parameter         | Type    | Notes |
+|-------------------|---------|-------|
+| `subsidiary_id`   | integer | Narrows the list. A Manager may only ask for their own site. |
+| `limit`, `offset` | integer | Default 200 and 0. `limit` from 1 to 1000. |
+Responses:
+- 200 `data`: `{ "coordinators": [Coordinator], "total": 0 }`. `total` counts all matches, not only the page. Each `Coordinator` is an Employee object plus `incident_count` (incidents the coordinator registered) and `last_incident_at` (newest `occurred_at` among them, ISO 8601, `null` without incidents). `role_alias` is the alias of the coordinator's own site.
+- 400 `INVALID_REQUEST`: invalid `subsidiary_id` or page.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission or asks for another site.
+- 404 `NOT_FOUND`: `subsidiary_id` does not exist.
+### GET - List incidents of a coordinator
+`GET /coordinator/{id}/incident`. The incidents registered by that coordinator, newest `occurred_at` first, in the same shape as `GET /incident` (`incident_type_name` and `registered_by_name` included).
+Query parameters (all optional): `limit` and `offset`, as above.
+Responses:
+- 200 `data`: `{ "incidents": [Incident], "total": 0 }`.
+- 400 `INVALID_REQUEST`: invalid id or page.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission, or the coordinator belongs to another site than a Manager's.
+- 404 `NOT_FOUND`: the id does not exist or is not an employee with the Coordinator role.
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json

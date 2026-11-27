@@ -30,6 +30,8 @@ from src.domain.models.employee_view import (
 )
 from src.domain.models.paging import Page, PageResult
 from src.domain.ports.employee_repository import EmployeeRepository
+from src.domain.models.coordinator_summary import CoordinatorSummary
+from src.domain.ports.coordinator_query import CoordinatorQuery
 from src.domain.ports.incident_query import IncidentQuery
 from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
@@ -308,6 +310,23 @@ class FakeIncidentQuery(IncidentQuery):
         return PageResult(items=tuple(chosen), total=len(self.views), page=page)
 
 
+class FakeCoordinatorQuery(CoordinatorQuery):
+    """Returns the summaries it is given and records the arguments of each call."""
+    def __init__(self, summaries=()) -> None:
+        self.summaries = list(summaries)
+        self.calls: list[tuple] = []
+    def list(self, scope, page):
+        self.calls.append((scope, page))
+        chosen = [
+            s for s in self.summaries
+            if scope.subsidiary_id is None
+            or s.employee.employee.subsidiary_id == scope.subsidiary_id
+        ]
+        return PageResult(
+            items=tuple(chosen[page.offset:page.offset + page.limit]),
+            total=len(chosen),
+            page=page,
+        )
 class FakePasswordHasher(PasswordHasher):
     """Treats `hashed:<plain>` as the hash of `<plain>`."""
 

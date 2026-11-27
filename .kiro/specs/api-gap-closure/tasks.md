@@ -178,24 +178,24 @@ Conventions for every task:
     - Description, `occurred_at`, `client_uuid` with idempotent replay, one `list_by_ids` query for all employees, scope through the policy, filters and pagination. Wire the router in `main.py` (not wired today).
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6_
 
-- [ ] 14. Offline sync
-  - [ ] 14.1 `POST /sync` controller
+- [x] 14. Offline sync
+  - [x] 14.1 `POST /sync` controller
     - Envelope validation (1 to 500 items, known types, `client_uuid` required), per-item call of the single-record use cases, per-item error mapping, 200 with `results`. Own transaction per item.
     - _Requirements: 12.3, 12.4, 12.6_
-  - [ ] 14.2 End-to-end sync tests
+  - [x] 14.2 End-to-end sync tests
     - One workday registered offline and uploaded in two batches, replay of the same body (all `duplicate`), an unauthorized item rejected without stopping the others, `occurred_at` out of window rejected, Monday record uploaded on Tuesday keeps Monday's work date.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.7_
-  - [ ] 14.3 Property test: idempotent sync
+  - [x] 14.3 Property test: idempotent sync
     - Same body twice gives the same stored rows (design property 6).
     - _Requirements: 12.2, 12.3_
 
-- [ ] 15. Checkpoint: attendance, sync and incidents
+- [x] 15. Checkpoint: attendance, sync and incidents
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Phase 6. Reports and overview
 
-- [ ] 16. Coordinator overview
-  - [ ] 16.1 `CoordinatorQuery` and use cases
+- [x] 16. Coordinator overview
+  - [x] 16.1 `CoordinatorQuery` and use cases
     - `coordinator/list` (`GET /coordinator`, with `incident_count` and `last_incident_at`) and `coordinator/incidents` (`GET /coordinator/{id}/incident`). A Coordinator caller gets 403. Adapter tests.
     - _Requirements: 17.1, 17.2_
 
