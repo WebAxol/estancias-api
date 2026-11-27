@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from dataclasses import replace
 
 from src.domain.models.capacitation import Capacitation
+from src.domain.models.capacitation_view import AssignmentView, CapacitationView
 from src.domain.models.employee import Employee, RecordMetadata
 from src.domain.models.employee_capacitation import EmployeeCapacitation
 from src.domain.models.attendance_entry import AttendanceStatus, AttendanceEntry
@@ -224,26 +225,49 @@ class FakeAttendanceQuery(AttendanceQuery):
 
 
 class FakeCapacitationRepository(CapacitationRepository):
-    def __init__(self, *existing: Capacitation) -> None:
+    def __init__(self, *existing: Capacitation, creator_names: dict | None = None) -> None:
         self.existing = {c.id: c for c in existing}
         self.saved: list[Capacitation] = []
+        self.creator_names = creator_names or {}
 
     def find_by_id(self, capacitation_id: int) -> Capacitation | None:
-        return self.existing.get(capacitation_id)
+        return self.existing.get(capacitation_id) or next(
+            (c for c in self.saved if c.id == capacitation_id), None
+        )
 
     def save(self, capacitation: Capacitation) -> Capacitation:
         stored = replace(capacitation, id=300 + len(self.saved))
         self.saved.append(stored)
         return stored
 
-    def list_all(self) -> list[Capacitation]:
-        return list(self.existing.values()) + self.saved
+    def list(self, scope):
+        def visible(c):
+            return (
+                scope.subsidiary_id is None
+                or c.subsidiary_id == scope.subsidiary_id
+                or (scope.include_foundation and c.subsidiary_id == 0)
+            )
+
+        return [
+            CapacitationView(c, self.creator_names.get(c.metadata.created_by))
+            for c in sorted([*self.existing.values(), *self.saved], key=lambda c: c.id)
+            if visible(c)
+        ]
 
 
 class FakeEmployeeCapacitationRepository(EmployeeCapacitationRepository):
-    def __init__(self, *assignments: EmployeeCapacitation) -> None:
+    """In memory assignments. `employees` and `capacitations` feed the views."""
+
+    def __init__(
+        self,
+        *assignments: EmployeeCapacitation,
+        employees=(),
+        capacitations=(),
+    ) -> None:
         self.items: list[EmployeeCapacitation] = list(assignments)
         self.saved: list[EmployeeCapacitation] = []
+        self._employees = {e.id: e for e in employees}
+        self._capacitations = {c.id: c for c in capacitations}
 
     def find_pending(self, employee_id, capacitation_id):
         return next(
@@ -257,11 +281,63 @@ class FakeEmployeeCapacitationRepository(EmployeeCapacitationRepository):
             None,
         )
 
+    def find_by_id(self, assignment_id):
+        return next((a for a in self.items if a.id == assignment_id), None)
+
     def save(self, assignment: EmployeeCapacitation) -> EmployeeCapacitation:
         stored = replace(assignment, id=700 + len(self.items))
         self.items.append(stored)
         self.saved.append(stored)
         return stored
+
+    def complete(self, assignment_id, at):
+        current = self.find_by_id(assignment_id)
+        if current is None or not current.is_pending:
+            return None
+        done = replace(current, is_pending=False, accredited_at=at)
+        self.items[self.items.index(current)] = done
+        return done
+
+    def _view(self, assignment, today):
+        course = self._capacitations[assignment.capacitation_id]
+        return AssignmentView(
+            assignment=assignment,
+            employee_name=self._employees[assignment.employee_id].name,
+            capacitation_name=course.name,
+            course_due_at=course.due_at,
+            overdue=assignment.overdue(today, course.due_at),
+        )
+
+    def list_for_employee(self, employee_id, pending_only, today):
+        return [
+            self._view(a, today)
+            for a in sorted(self.items, key=lambda a: a.id or 0)
+            if a.employee_id == employee_id and (a.is_pending or not pending_only)
+        ]
+
+    def list(self, filter, page):
+        def keep(view):
+            a = view.assignment
+            site = self._employees[a.employee_id].subsidiary_id
+            return (
+                filter.scope.subsidiary_id in (None, site)
+                and filter.subsidiary_id in (None, site)
+                and filter.capacitation_id in (None, a.capacitation_id)
+                and filter.employee_id in (None, a.employee_id)
+                and filter.is_pending in (None, a.is_pending)
+                and filter.overdue in (None, view.overdue)
+            )
+
+        views = [
+            v
+            for v in (
+                self._view(a, filter.today)
+                for a in sorted(self.items, key=lambda a: a.id or 0)
+            )
+            if keep(v)
+        ]
+        chosen = views[page.offset:page.offset + page.limit]
+        return PageResult(items=tuple(chosen), total=len(views), page=page)
 
 
 class FakeIncidentTypeRepository(IncidentTypeRepository):
@@ -612,7 +688,11 @@ def make_capacitation(id=3, **overrides) -> Capacitation:
         created_by=10, lastly_updated_by=10, created_at=NOW, lastly_updated_at=NOW
     )
     data = dict(
-        name="Fire safety", description="Annual course", metadata=metadata, id=id
+        name="Fire safety",
+        description="Annual course",
+        metadata=metadata,
+        id=id,
+        subsidiary_id=1,
     )
     data.update(overrides)
     return Capacitation(**data)

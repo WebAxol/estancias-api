@@ -1299,6 +1299,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730063168
+      },
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795745403982
+      },
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795745737192
       }
     ],
     "18.2 Update `capacitation/create`, `capacitation/list`, add `capacitation/get`": [
@@ -1316,6 +1326,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730063246
+      },
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795745737899
+      },
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795745896794
       }
     ],
     "18.3 Update `capacitation/assign`, add `capacitation/assignment/list`": [
@@ -1333,6 +1353,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730063331
+      },
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795745897554
+      },
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795746032102
       }
     ],
     "19.1 `capacitation/me/list`, `me/get`, `me/complete`": [
@@ -1607,6 +1637,13 @@
         "executionId": "0897fd74-4b76-4121-b10b-8b55c6c2050a",
         "chatSessionId": "sess_c5b82a31-38ba-4696-b590-d02f2c34ca63",
         "timestamp": 1795744562037
+      }
+    ],
+    "18. Courses (management)": [
+      {
+        "executionId": "c688fb4c-c274-4dd2-8ab1-ec0b23e142c0",
+        "chatSessionId": "sess_1ebaf5e2-7d80-4c6a-8a45-7d2296833d2b",
+        "timestamp": 1795746032290
       }
     ]
   }

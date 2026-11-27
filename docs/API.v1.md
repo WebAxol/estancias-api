@@ -296,35 +296,64 @@ Responses:
   "id": 3,
   "name": "Fire safety",
   "description": "Annual fire safety course",
+  "subsidiary_id": 1,
+  "starts_at": "2025-01-01",
+  "due_at": "2025-02-01",
   "created_by": 10,
   "created_at": "2025-01-01T12:00:00+00:00"
 }
 ```
+`subsidiary_id` 0 is a Foundation-wide course, visible to every site. `starts_at` and `due_at` are `null` when not set. The list and detail responses add `created_by_name` (`null` when the creator no longer exists).
+### GET - List
+`GET /capacitation`. Requires `read.capacitation.local` or `.global`. A Coordinator or Manager gets the courses of their own site plus the Foundation-wide ones. A Director gets every course.
+
+Query parameters:
+| Parameter       | Type    | Notes |
+|-----------------|---------|-------|
+| `subsidiary_id` | integer | Optional. 0 selects Foundation-wide courses. A local caller may only name their own site. |
+
+Responses:
+- 200 `data`: `{ "capacitations": [Capacitation] }` ordered by `id`.
+- 400 `INVALID_REQUEST`: `subsidiary_id` is not a non-negative integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: no read permission, or a local caller names another site.
+- 404 `NOT_FOUND`: the requested site does not exist.
+### GET - Detail
+`GET /capacitation/{id}`. Same permission and visibility as the list.
+
+Responses:
+- 200 `data`: `{ "capacitation": Capacitation }`
+- 400 `INVALID_REQUEST`: `id` is not a positive integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: no read permission, or the course belongs to another site.
+- 404 `NOT_FOUND`: the course does not exist.
 ### POST - Create
-`POST /capacitation`. Requires authentication. Creates a capacitation. `created_by` and `created_at` come from the caller and the server clock.
+`POST /capacitation`. Requires `write.capacitation.local` or `.global`. `created_by` and `created_at` come from the caller and the server clock.
 
 Request body:
-
-| Field         | Type   | Required | Notes                          |
-|---------------|--------|----------|--------------------------------|
-| `name`        | string | yes      | Not blank. At most 100 characters. |
-| `description` | string | yes      | Not blank. At most 255 characters. |
+| Field           | Type    | Required | Notes |
+|-----------------|---------|----------|-------|
+| `name`          | string  | yes      | Not blank. At most 100 characters. |
+| `description`   | string  | yes      | Not blank. At most 255 characters. |
+| `starts_at`     | string  | no       | Date `YYYY-MM-DD`. |
+| `due_at`        | string  | no       | Date `YYYY-MM-DD`. Not before `starts_at`. |
+| `subsidiary_id` | integer | no       | 0 or greater. Omitted: a Director creates a Foundation-wide course (0), a local caller creates it in their own site. A local caller naming another site, or 0, gets 403. |
 
 Responses:
 - 201 `data`: `{ "capacitation": Capacitation }`
-- 400 `INVALID_REQUEST`: malformed body or invalid field.
+- 400 `INVALID_REQUEST`: malformed body or invalid field, including `due_at` before `starts_at`.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 404 `NOT_FOUND`: caller no longer exists.
-
+- 403 `FORBIDDEN`: no write permission, or a local caller names another site.
+- 404 `NOT_FOUND`: the named site does not exist.
 ### POST - Assign
-`POST /capacitation/assignment`. Requires authentication. Marks a capacitation as required (pending) for an employee of the caller's subsidiary. `assigned_by` and `assigned_at` come from the caller and the server clock. The caller may assign to themself.
+`POST /capacitation/assignment`. Requires `write.employee_capacitation.local` (`x-permission: write.employee_capacitation.local`), held by a Coordinator and a Manager. An Employee and a Director get 403. Marks a capacitation as required (pending) for an employee of the caller's site. The course must belong to the caller's site or be Foundation-wide. `assigned_by` and `assigned_at` come from the caller and the server clock. The caller may assign to themself. An employee who completed the course before can be assigned it again.
 
 Request body:
-
 | Field             | Type    | Required | Notes     |
 |-------------------|---------|----------|-----------|
 | `capacitation_id` | integer | yes      | Positive. Must exist. |
-| `employee_id`     | integer | yes      | Positive. Must exist and belong to the caller's subsidiary. |
+| `employee_id`     | integer | yes      | Positive. Must exist and belong to the caller's site. |
+| `due_at`          | string  | no       | Date `YYYY-MM-DD`. Deadline of this assignment. It overrides the course's `due_at`. |
 
 Assignment object:
 ```json
@@ -333,18 +362,45 @@ Assignment object:
   "employee_id": 12,
   "capacitation_id": 3,
   "is_pending": true,
+  "due_at": "2025-03-01",
   "assigned_by": 10,
   "assigned_at": "2025-01-01T12:00:00+00:00"
 }
 ```
+`due_at` is `null` when not set.
 
 Responses:
 - 201 `data`: `{ "assignment": Assignment }`
 - 400 `INVALID_REQUEST`: malformed body or invalid field.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-- 403 `FORBIDDEN`: the employee belongs to another subsidiary.
-- 404 `NOT_FOUND`: the caller, the employee, or the capacitation does not exist.
+- 403 `FORBIDDEN`: no write permission, the employee belongs to another site, or the course belongs to another site and is not Foundation-wide.
+- 404 `NOT_FOUND`: the employee or the capacitation does not exist.
 - 409 `CONFLICT`: the employee already has this capacitation pending.
+
+### GET - List assignments
+`GET /capacitation/assignment`. Requires `read.employee_capacitation.local` or `.global` (`x-permission: read.employee_capacitation.*`). A Coordinator or Manager sees the assignments of employees of their own site. A Director sees every site. An Employee gets 403. Ordered by `id`.
+
+Query parameters (all optional):
+| Parameter         | Type    | Notes |
+|-------------------|---------|-------|
+| `subsidiary_id`   | integer | Site of the assigned employees. A Coordinator or Manager may only name their own site. |
+| `capacitation_id` | integer | Positive. |
+| `employee_id`     | integer | Positive. |
+| `is_pending`      | boolean | `true` or `false`. |
+| `overdue`         | boolean | `true`: pending and past the deadline. `false`: all others. |
+| `limit`           | integer | 1 to 1000. Default 200. |
+| `offset`          | integer | 0 or more. Default 0. |
+
+An assignment is overdue when it is pending and its deadline is before today (server date). The deadline is the assignment's `due_at`, or the course's `due_at` when the assignment has none.
+
+Each item is the Assignment object plus `accredited_at` (`null` while pending), `employee_name`, `capacitation_name`, `course_due_at` and `overdue`.
+
+Responses:
+- 200 `data`: `{ "assignments": [AssignmentView], "total": 12 }`. `total` counts all matches, not only the page.
+- 400 `INVALID_REQUEST`: a filter is not valid, including a non-boolean `is_pending` or `overdue`, or a bad `limit` or `offset`.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: no read permission, or a local caller names another site.
+- 404 `NOT_FOUND`: the requested site does not exist.
 ## Incident
 ### Incident object
 ```json

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date
 
 import pytest
 
@@ -8,21 +8,16 @@ from src.application.capacitation.create.create_command import (
 from src.application.capacitation.create.create_usecase import (
     CreateCapacitationUseCase,
 )
-from src.application.errors import AuthenticationError, EmployeeNotFoundError
+from src.application.errors import SubsidiaryNotFoundError
+from src.domain.errors import AccessDeniedError
+from src.domain.models.role_name import RoleName
 from tests.fakes import (
     NOW,
     FakeCapacitationRepository,
     FakeClock,
-    FakeEmployeeRepository,
-    FakeRevokedTokenCache,
-    make_employee,
-    make_session,
+    FakeSubsidiaryRepository,
+    make_principal,
 )
-
-
-@pytest.fixture
-def revoked():
-    return FakeRevokedTokenCache()
 
 
 @pytest.fixture
@@ -31,47 +26,62 @@ def capacitations():
 
 
 @pytest.fixture
-def usecase(revoked, capacitations):
-    employees = FakeEmployeeRepository(make_employee(id=10))
-    return CreateCapacitationUseCase(employees, capacitations, revoked, FakeClock())
-
-
-def command(session=None):
-    return CreateCapacitationCommand(
-        session=session or make_session(),
-        name="Fire safety",
-        description="Annual course",
+def usecase(capacitations):
+    return CreateCapacitationUseCase(
+        FakeSubsidiaryRepository(), capacitations, FakeClock()
     )
 
 
-def test_creates_capacitation_with_audit_trail(usecase, capacitations):
-    result = usecase.execute(command())
+def create(usecase, role, **fields):
+    return usecase.execute(
+        CreateCapacitationCommand(
+            principal=make_principal(role),
+            name="Fire safety",
+            description="Annual course",
+            **fields,
+        )
+    )
 
+
+@pytest.mark.parametrize("role", [RoleName.MANAGER, RoleName.COORDINATOR])
+def test_local_caller_creates_in_own_site_with_audit_trail(usecase, capacitations, role):
+    result = create(
+        usecase, role, starts_at=date(2025, 1, 1), due_at=date(2025, 2, 1)
+    )
     assert result.id == 300
-    assert (result.name, result.description) == ("Fire safety", "Annual course")
+    assert result.subsidiary_id == 1
+    assert (result.starts_at, result.due_at) == (date(2025, 1, 1), date(2025, 2, 1))
     assert result.metadata.created_by == 10
-    assert result.metadata.lastly_updated_by == 10
     assert result.metadata.created_at == NOW
     assert capacitations.saved == [result]
 
 
-def test_expired_session_is_rejected(usecase, capacitations):
-    session = make_session(
-        issued_at=NOW - timedelta(hours=2), expires_at=NOW - timedelta(hours=1)
-    )
-    with pytest.raises(AuthenticationError):
-        usecase.execute(command(session))
+def test_local_caller_may_name_own_site(usecase):
+    assert create(usecase, RoleName.MANAGER, subsidiary_id=1).subsidiary_id == 1
+
+
+@pytest.mark.parametrize("site", [2, 0])
+def test_local_caller_denied_for_another_site_or_foundation(usecase, capacitations, site):
+    with pytest.raises(AccessDeniedError):
+        create(usecase, RoleName.MANAGER, subsidiary_id=site)
     assert capacitations.saved == []
 
 
-def test_revoked_session_is_rejected(usecase, revoked, capacitations):
-    revoked.revoke("token-1", 1, NOW + timedelta(hours=1))
-    with pytest.raises(AuthenticationError):
-        usecase.execute(command())
+def test_director_without_site_creates_foundation_wide_course(usecase):
+    assert create(usecase, RoleName.DIRECTOR).subsidiary_id == 0
+
+
+def test_director_creates_in_any_site(usecase):
+    assert create(usecase, RoleName.DIRECTOR, subsidiary_id=2).subsidiary_id == 2
+
+
+def test_director_with_unknown_site_is_not_found(usecase, capacitations):
+    with pytest.raises(SubsidiaryNotFoundError):
+        create(usecase, RoleName.DIRECTOR, subsidiary_id=99)
     assert capacitations.saved == []
 
 
-def test_unknown_caller_is_rejected(usecase, capacitations):
-    with pytest.raises(EmployeeNotFoundError):
-        usecase.execute(command(make_session(employee_id=99)))
+def test_employee_role_is_denied(usecase, capacitations):
+    with pytest.raises(AccessDeniedError):
+        create(usecase, RoleName.EMPLOYEE)
     assert capacitations.saved == []

@@ -1,44 +1,54 @@
 from src.application.capacitation.create.create_command import (
     CreateCapacitationCommand,
 )
-from src.application.errors import AuthenticationError, EmployeeNotFoundError
+from src.application.errors import SubsidiaryNotFoundError
+from src.domain.models.access import Permission
 from src.domain.models.capacitation import Capacitation
 from src.domain.models.employee import RecordMetadata
+from src.domain.policies.access_policy import FOUNDATION_SUBSIDIARY_ID, require_site
 from src.domain.ports.capacitation_repository import CapacitationRepository
 from src.domain.ports.clock import Clock
-from src.domain.ports.employee_repository import EmployeeRepository
-from src.domain.ports.revoked_token_cache import RevokedTokenCache
+from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 
 
 class CreateCapacitationUseCase:
     def __init__(
         self,
-        employees: EmployeeRepository,
+        subsidiaries: SubsidiaryRepository,
         capacitations: CapacitationRepository,
-        revoked_tokens: RevokedTokenCache,
         clock: Clock,
     ) -> None:
-        self._employees = employees
+        self._subsidiaries = subsidiaries
         self._capacitations = capacitations
-        self._revoked_tokens = revoked_tokens
         self._clock = clock
 
     def execute(self, command: CreateCapacitationCommand) -> Capacitation:
         """Create a capacitation and return it with its generated id.
 
-        Raises AuthenticationError when the session is expired or revoked and
-        EmployeeNotFoundError when the caller no longer exists.
+        Without `subsidiary_id`, a caller with `write.capacitation.global`
+        creates a Foundation-wide course (site 0) and a local caller creates it
+        in their own site.
+
+        Raises AccessDeniedError without a write.capacitation permission, or
+        when a local caller names another site (or Foundation-wide), and
+        SubsidiaryNotFoundError when the named site does not exist.
         """
-        session = command.session
+        principal = command.principal
+        target = command.subsidiary_id
+        if target is None:
+            target = (
+                FOUNDATION_SUBSIDIARY_ID
+                if principal.has(Permission.WRITE_CAPACITATION_GLOBAL)
+                else principal.subsidiary_id
+            )
+        require_site(principal, "capacitation", "write", target)
+        if target != FOUNDATION_SUBSIDIARY_ID:
+            if self._subsidiaries.find_by_id(target) is None:
+                raise SubsidiaryNotFoundError("subsidiary does not exist")
         now = self._clock.now()
-        if session.is_expired(now) or self._revoked_tokens.is_revoked(session.token_id):
-            raise AuthenticationError("invalid session")
-        caller = self._employees.find_by_id(session.employee_id)
-        if caller is None:
-            raise EmployeeNotFoundError("caller does not exist")
         metadata = RecordMetadata(
-            created_by=caller.id,
-            lastly_updated_by=caller.id,
+            created_by=principal.employee_id,
+            lastly_updated_by=principal.employee_id,
             created_at=now,
             lastly_updated_at=now,
         )
@@ -47,5 +57,8 @@ class CreateCapacitationUseCase:
                 name=command.name,
                 description=command.description,
                 metadata=metadata,
+                subsidiary_id=target,
+                starts_at=command.starts_at,
+                due_at=command.due_at,
             )
         )

@@ -215,14 +215,14 @@ Conventions for every task:
 
 ## Phase 7. Courses and aliases
 
-- [ ] 18. Courses (management)
-  - [ ] 18.1 Update models and adapters
+- [x] 18. Courses (management)
+  - [x] 18.1 Update models and adapters
     - `Capacitation` with `subsidiary_id`, `starts_at`, `due_at`; `EmployeeCapacitation` with `due_at` and `overdue`; `CapacitationRepository.list(scope)` with the creator name joined; `EmployeeCapacitationRepository` with `find_by_id`, `complete`, `list(filter, page)`, `list_for_employee`. Adapter tests for the pending unique index and the state check.
     - _Requirements: 15.1, 15.5, 15.6, 15.8_
-  - [ ] 18.2 Update `capacitation/create`, `capacitation/list`, add `capacitation/get`
+  - [x] 18.2 Update `capacitation/create`, `capacitation/list`, add `capacitation/get`
     - Dates validation, site rules (a Director without a site creates a Foundation-wide course), `course_scope` for reading. Wire `GET /capacitation` and `GET /capacitation/{id}`.
     - _Requirements: 15.1, 15.2, 15.3, 15.4_
-  - [ ] 18.3 Update `capacitation/assign`, add `capacitation/assignment/list`
+  - [x] 18.3 Update `capacitation/assign`, add `capacitation/assignment/list`
     - `require_course_target`, optional `due_at`, 409 only for a pending duplicate, `GET /capacitation/assignment` with filters and `overdue`.
     - _Requirements: 15.5, 15.6, 15.7, 15.8_
 

@@ -52,3 +52,42 @@ def test_save_persists_capacitation_and_metadata(repo, clean_pg):
             (saved.id,),
         ).fetchone()
     assert row == ("Fire safety", "Annual course", author)
+
+
+def _new(repo, author, **overrides):
+    from dataclasses import replace
+
+    entry = make_capacitation(**{k: v for k, v in overrides.items() if k == "name"})
+    meta = replace(entry.metadata, created_by=author, lastly_updated_by=author)
+    fields = {k: v for k, v in overrides.items() if k != "name"}
+    return repo.save(replace(entry, metadata=meta, **fields))
+
+
+def test_save_stores_dates_and_fills_the_creators_site(repo, clean_pg):
+    from datetime import date
+
+    with clean_pg.connection() as conn:
+        author, site = conn.execute("SELECT id, subsidiary_id FROM Employee").fetchone()
+    saved = _new(repo, author, starts_at=date(2025, 1, 1), due_at=date(2025, 2, 1))
+    found = repo.find_by_id(saved.id)
+    assert saved.subsidiary_id == site == found.subsidiary_id
+    assert (found.starts_at, found.due_at) == (date(2025, 1, 1), date(2025, 2, 1))
+
+
+def test_list_filters_by_scope_and_joins_the_creator_name(repo, clean_pg):
+    from src.domain.models.access import Scope
+
+    with clean_pg.connection() as conn:
+        author, site = conn.execute("SELECT id, subsidiary_id FROM Employee").fetchone()
+    local = _new(repo, author, name="Local")
+    foundation = _new(repo, author, name="Foundation", subsidiary_id=0)
+
+    everything = repo.list(Scope(subsidiary_id=None))
+    assert [v.capacitation.id for v in everything] == [local.id, foundation.id]
+    assert everything[0].created_by_name == "E1"
+
+    site_only = repo.list(Scope(subsidiary_id=site))
+    assert [v.capacitation.id for v in site_only] == [local.id]
+    with_foundation = repo.list(Scope(subsidiary_id=site, include_foundation=True))
+    assert [v.capacitation.id for v in with_foundation] == [local.id, foundation.id]
+    assert repo.list(Scope(subsidiary_id=9999)) == []

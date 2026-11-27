@@ -36,9 +36,14 @@ from src.application.attendance.record.record_usecase import RecordAttendanceUse
 from src.application.capacitation.assign.assign_usecase import (
     AssignCapacitationUseCase,
 )
+from src.application.capacitation.assignment.list.list_usecase import (
+    ListAssignmentsUseCase,
+)
 from src.application.capacitation.create.create_usecase import (
     CreateCapacitationUseCase,
 )
+from src.application.capacitation.get.get_usecase import GetCapacitationUseCase
+from src.application.capacitation.list.list_usecase import ListCapacitationsUseCase
 from src.application.catalog.list.list_usecase import ListCatalogUseCase
 from src.application.coordinator.incidents.incidents_usecase import (
     CoordinatorIncidentsUseCase,
@@ -277,11 +282,12 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         max_items=int(env.get("SYNC_MAX_ITEMS", "500")),
     )
     capacitation_controller = CapacitationController(
-        CreateCapacitationUseCase(employees, capacitations, revoked_tokens, clock),
-        AssignCapacitationUseCase(
-            employees, capacitations, assignments, revoked_tokens, clock
-        ),
-        tokens,
+        CreateCapacitationUseCase(subsidiaries, capacitations, clock),
+        AssignCapacitationUseCase(employees, capacitations, assignments, clock),
+        ListCapacitationsUseCase(capacitations, subsidiaries),
+        GetCapacitationUseCase(capacitations, employees),
+        ListAssignmentsUseCase(assignments, subsidiaries, clock),
+        authenticator,
     )
 
     subsidiary_controller = SubsidiaryController(
