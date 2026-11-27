@@ -1,12 +1,13 @@
 # Reto API
 
-FastAPI service for employee sessions, employee registration and attendance records. Endpoint contracts are in [docs/API.v1.md](docs/API.v1.md) and requirements in [docs/REQUIREMENTS.v1.md](docs/REQUIREMENTS.v1.md).
+FastAPI service for sessions, employees, attendance and coverage, incidents, courses, reports, the coordinator overview, offline sync, role aliases and privacy/ARCO requests. Endpoint contracts are in [docs/API.v1.md](docs/API.v1.md) and requirements in [docs/REQUIREMENTS.v1.md](docs/REQUIREMENTS.v1.md).
 
-> **Storage.** With `POSTGRES_DB` set, employees, attendance and capacitations are stored in the PostgreSQL database from `../db`. Without it they are kept in memory and lost on restart. Revoked tokens (logout) are always kept in memory.
+> **Storage.** The API requires the PostgreSQL database from `../db`. Employees, attendance, incidents, capacitations, revoked tokens, login attempts and ARCO requests are stored there. Apply all migrations in `../db/migrations` up to `014` (see `../db/README.md`). Migration `014` adds the report, coordinator and ARCO permissions and the `LoginAttempt` table; without it the API fails on login. There is no in-memory mode.
 
 ## Requirements
 
 - Python 3.12
+- PostgreSQL 14 or later with the migrations applied (required, there is no in-memory mode)
 - `pip` and `venv`
 
 ## Setup
@@ -25,14 +26,18 @@ The app reads environment variables at startup. Locally they come from `.env` (t
 
 | Variable                   | Required | Default | Description                                                        |
 |----------------------------|----------|---------|--------------------------------------------------------------------|
-| `JWT_SECRET`               | yes      |         | Key used to sign access tokens. The app refuses to start without it. |
+| `JWT_SECRET`               | yes      |         | Key used to sign access tokens, at least 32 characters. The app refuses to start without it. |
 | `JWT_TTL_MINUTES`          | no       | `60`    | Access token lifetime.                                             |
-| `POSTGRES_DB`              | no       |         | Database name. Setting it turns on PostgreSQL storage. Same name as in `../db/.env`. |
-| `POSTGRES_USER`            | with `POSTGRES_DB` |  | Database user. Same as in `../db/.env`.                          |
-| `POSTGRES_PASSWORD`        | with `POSTGRES_DB` |  | Database password. Same as in `../db/.env`.                      |
+| `POSTGRES_DB`              | yes      |         | Database name. Same name as in `../db/.env`.                       |
+| `POSTGRES_USER`            | yes      |         | Database user. Same as in `../db/.env`.                          |
+| `POSTGRES_PASSWORD`        | yes      |         | Database password. Same as in `../db/.env`.                      |
 | `POSTGRES_HOST`            | no       | `localhost` | Database host.                                                |
 | `POSTGRES_PORT`            | no       | `5432`  | Database port. Same as in `../db/.env`.                            |
 | `DB_POOL_MAX_SIZE`         | no       | `10`    | Maximum connections in the pool.                                   |
+| `SYNC_MAX_ITEMS`           | no       | `500`   | Maximum items of one `POST /sync`.                                 |
+| `LATE_GRACE_MINUTES`       | no       | `10`    | Grace before a self check-in counts as `LATE`.                     |
+| `LOGIN_MAX_FAILURES`       | no       | `5`     | Failed logins per email that trigger a lock (429).                 |
+| `LOGIN_LOCK_MINUTES`       | no       | `15`    | Window in which failures are counted and the lock lasts.           |
 | `BOOTSTRAP_ADMIN_EMAIL`    | no       |         | Creates a first employee if that email does not exist yet.         |
 | `BOOTSTRAP_ADMIN_PASSWORD` | if email is set |  | Password of the seeded employee.                                   |
 | `BOOTSTRAP_ADMIN_ROLE_ID`  | no       | `1`     | Role of the seeded employee (1 Employee, 2 Coordinator, 3 Manager, 4 Director). |
@@ -50,7 +55,7 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 cp .env.sample .env
 ```
 
-Edit `.env`: set `JWT_SECRET` and `BOOTSTRAP_ADMIN_PASSWORD`. To use the database, start it first (see `../db/README.md`) and copy `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_PORT` from `../db/.env`. The bootstrap employee needs `BOOTSTRAP_SUBSIDIARY_ID` and `BOOTSTRAP_ADMIN_ROLE_ID` to exist in the database. Loading `../db/seeds/dev-seed.sql` creates subsidiaries 1 and 2. `.env` is git-ignored. Then start the server:
+Edit `.env`: set `JWT_SECRET` (32 characters or more) and `BOOTSTRAP_ADMIN_PASSWORD`. Start the database first (see `../db/README.md`) and copy `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_PORT` from `../db/.env`. The bootstrap employee needs `BOOTSTRAP_SUBSIDIARY_ID` and `BOOTSTRAP_ADMIN_ROLE_ID` to exist in the database. Loading `../db/seeds/dev-seed.sql` creates subsidiaries 1 and 2. `.env` is git-ignored. Then start the server:
 
 ```bash
 uvicorn --factory src.main:create_app --env-file .env --reload --port 8000
@@ -70,13 +75,12 @@ curl -X POST http://localhost:8000/session \
 The response contains the access token. Send it as `Authorization: Bearer <token>` on protected endpoints.
 
 ## Tests
-
 ```bash
 pytest
 ```
+`pytest.ini` already sets the path and the `tests/` directory. All tests here run without a database or any other external service, using the fakes in `tests/fakes.py`. CI (`.github/workflows/ci.yml`) runs them on every pull request.
 
-`pytest.ini` already sets the path and the `tests/` directory. The PostgreSQL adapter tests are skipped unless `TEST_DATABASE_URL` is set, for example `postgresql://estancias_user:<password>@localhost:5432/estancias`. They build the schema from `../db/migrations` in a temporary PostgreSQL schema and drop it afterwards, so existing data is not touched.
-
+Tests that need a real PostgreSQL database (adapter, full-app HTTP and performance tests) live in the [estancias-integration](https://github.com/WebAxol/estancias-integration) repository, which pulls this repository and `estancias-db` as submodules. See its README for `TEST_POSTGRES_DSN`, `TEST_DATABASE_URL` and how to run them.
 ## Deploy
 
 There is no Dockerfile or CI pipeline in the repository. The steps below deploy on a Linux host.
@@ -138,10 +142,9 @@ sudo systemctl status reto-api
 Put a reverse proxy (nginx, Caddy) in front of `127.0.0.1:8000` and terminate TLS there. The API carries credentials and bearer tokens, so do not serve it over plain HTTP.
 
 ### Deployment constraints
+- **Run behind HTTPS.** The API carries credentials and bearer tokens. The Android app must not ship with cleartext traffic allowed. See `docs/DATA-PROTECTION.md`.
 
-- **Run a single worker.** Token revocation is in memory per process, so `--workers N` with N > 1 gives inconsistent logout behavior (and inconsistent data without PostgreSQL).
-- **Without `POSTGRES_DB`, data does not survive restarts.** Every restart empties employees and attendance.
-- **Logout revocations are in memory.** A restart makes revoked tokens valid again until they expire.
+- **Revoked tokens are stored in PostgreSQL.** Logout survives restarts and is shared by all workers.
 - **Rotating `JWT_SECRET` invalidates all issued tokens.**
 
 ### Updating
@@ -159,8 +162,8 @@ sudo systemctl restart reto-api
 src/
   main.py            composition root (create_app)
   domain/            models, ports, policies, errors
-  application/       use cases (session, employee, attendance)
+  application/       use cases by area (session, employee, attendance, incident, capacitation, report, coordinator, ...)
   infrastructure/    controllers, routes, repositories, tokens, security, clock
 tests/               mirrors src/, with fakes in fakes.py
-docs/                API and requirements documents
+docs/                API, RBAC, data protection and requirements documents
 ```

@@ -1,79 +1,67 @@
-from datetime import timedelta
-
 import pytest
 
 from src.application.capacitation.list.list_command import ListCapacitationsCommand
 from src.application.capacitation.list.list_usecase import ListCapacitationsUseCase
-from src.application.errors import AuthenticationError
+from src.application.errors import SubsidiaryNotFoundError
+from src.domain.errors import AccessDeniedError
+from src.domain.models.role_name import RoleName
 from tests.fakes import (
-    NOW,
     FakeCapacitationRepository,
-    FakeClock,
-    FakeEmployeeRepository,
-    FakeRevokedTokenCache,
+    FakeSubsidiaryRepository,
     make_capacitation,
-    make_employee,
-    make_session,
+    make_principal,
 )
 
 
 @pytest.fixture
-def revoked():
-    return FakeRevokedTokenCache()
-
-
-def build(revoked, capacitations=(), employees=()):
+def usecase():
     return ListCapacitationsUseCase(
-        FakeEmployeeRepository(*employees),
-        FakeCapacitationRepository(*capacitations),
-        revoked,
-        FakeClock(),
-    )
-
-
-def command(session=None):
-    return ListCapacitationsCommand(session=session or make_session())
-
-
-def test_returns_empty_list_when_there_are_none(revoked):
-    assert build(revoked).execute(command()) == []
-
-
-def test_lists_all_with_creator_name_and_date(revoked):
-    ana = make_employee(id=10, name="Ana", email="ana@x.com", subsidiary_id=1)
-    bob = make_employee(id=11, name="Bob", email="bob@x.com", subsidiary_id=2)
-    first = make_capacitation(id=1)
-    second = make_capacitation(id=2)
-    object.__setattr__(
-        second,
-        "metadata",
-        type(second.metadata)(
-            created_by=11, lastly_updated_by=11, created_at=NOW, lastly_updated_at=NOW
+        FakeCapacitationRepository(
+            make_capacitation(id=1, subsidiary_id=1),
+            make_capacitation(id=2, subsidiary_id=2),
+            make_capacitation(id=3, subsidiary_id=0),
+            creator_names={10: "Ana"},
         ),
+        FakeSubsidiaryRepository(),
     )
-    result = build(revoked, [first, second], [ana, bob]).execute(command())
-
-    assert [(r.capacitation.id, r.created_by_name) for r in result] == [
-        (1, "Ana"),
-        (2, "Bob"),
-    ]
-    assert result[0].capacitation.metadata.created_at == NOW
 
 
-def test_unknown_creator_gives_none_name(revoked):
-    result = build(revoked, [make_capacitation()]).execute(command())
-    assert result[0].created_by_name is None
-
-
-def test_expired_session_is_rejected(revoked):
-    session = make_session(
-        issued_at=NOW - timedelta(hours=2), expires_at=NOW - timedelta(hours=1)
+def ids(usecase, role, **fields):
+    result = usecase.execute(
+        ListCapacitationsCommand(principal=make_principal(role), **fields)
     )
-    with pytest.raises(AuthenticationError):
-        build(revoked).execute(command(session))
+    return [v.capacitation.id for v in result]
 
 
-def test_revoked_session_is_rejected(revoked):
-    revoked.revoke("token-1", NOW + timedelta(hours=1))
-    with pytest.raises(AuthenticationError):
-        build(revoked).execute(command())
+@pytest.mark.parametrize("role", [RoleName.MANAGER, RoleName.COORDINATOR])
+def test_local_caller_sees_own_site_and_foundation_wide(usecase, role):
+    assert ids(usecase, role) == [1, 3]
+
+
+@pytest.mark.parametrize("role", [RoleName.MANAGER, RoleName.COORDINATOR])
+def test_local_caller_denied_for_another_site(usecase, role):
+    with pytest.raises(AccessDeniedError):
+        ids(usecase, role, subsidiary_id=2)
+
+
+def test_director_sees_every_site_with_creator_name(usecase):
+    result = usecase.execute(
+        ListCapacitationsCommand(principal=make_principal(RoleName.DIRECTOR))
+    )
+    assert [v.capacitation.id for v in result] == [1, 2, 3]
+    assert result[0].created_by_name == "Ana"
+
+
+def test_director_narrows_by_site(usecase):
+    assert ids(usecase, RoleName.DIRECTOR, subsidiary_id=2) == [2]
+    assert ids(usecase, RoleName.DIRECTOR, subsidiary_id=0) == [3]
+
+
+def test_unknown_site_is_not_found(usecase):
+    with pytest.raises(SubsidiaryNotFoundError):
+        ids(usecase, RoleName.DIRECTOR, subsidiary_id=99)
+
+
+def test_employee_role_is_denied(usecase):
+    with pytest.raises(AccessDeniedError):
+        ids(usecase, RoleName.EMPLOYEE)

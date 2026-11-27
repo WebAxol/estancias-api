@@ -1,106 +1,100 @@
-from datetime import timedelta
+from datetime import date
 
 import pytest
 
 from src.application.attendance.list.list_command import ListAttendanceCommand
 from src.application.attendance.list.list_usecase import ListAttendanceUseCase
-from src.application.errors import (
-    AuthenticationError,
-    EmployeeNotFoundError,
-    ForbiddenError,
+from src.application.errors import RoomNotFoundError, SubsidiaryNotFoundError
+from src.domain.errors import AccessDeniedError
+from src.domain.models.access import Scope
+from src.domain.models.attendance_view import RoomSheet
+from src.domain.models.coverage import RoomCoverage
+from src.domain.models.role_name import RoleName
+from src.domain.models.subsidiary import Room
+from tests.fakes import FakeAttendanceQuery, FakeSubsidiaryRepository, make_principal
+
+DAY = date(2025, 1, 1)
+SHEET = RoomSheet(
+    room=Room(1, 1, "R1", 2),
+    work_date=DAY,
+    employees=(),
+    coverage=RoomCoverage(required=2, assigned=2, absent=0, present=2),
 )
-from src.domain.models.employee_attendance import AttendanceStatus as S
-from tests.fakes import (
-    NOW,
-    FakeAttendanceRepository,
-    FakeClock,
-    FakeEmployeeRepository,
-    FakeRevokedTokenCache,
-    make_attendance,
-    make_employee,
-    make_session,
-)
 
 
-@pytest.fixture
-def revoked():
-    return FakeRevokedTokenCache()
+def build():
+    query = FakeAttendanceQuery(sheets=[SHEET])
+    return ListAttendanceUseCase(query, FakeSubsidiaryRepository()), query
 
 
-@pytest.fixture
-def attendances():
-    return FakeAttendanceRepository()
+def run(use_case, principal, **fields):
+    return use_case.execute(ListAttendanceCommand(principal, **fields))
 
 
-@pytest.fixture
-def usecase(revoked, attendances):
-    employees = FakeEmployeeRepository(
-        make_employee(id=10, email="a@x.com", subsidiary_id=7, room_id=1),
-        make_employee(id=11, email="b@x.com", subsidiary_id=7, room_id=1),
-        make_employee(id=12, email="c@x.com", subsidiary_id=7, room_id=1),
-        make_employee(id=13, email="d@x.com", subsidiary_id=7, room_id=2),
-        make_employee(id=14, email="e@x.com", subsidiary_id=7),
-    )
-    return ListAttendanceUseCase(employees, attendances, revoked, FakeClock())
+def test_coordinator_is_scoped_to_own_room():
+    use_case, query = build()
+    p = make_principal(RoleName.COORDINATOR, subsidiary_id=1, room_id=1)
+    assert run(use_case, p, date=DAY) == [SHEET]
+    assert query.calls == [("day_sheet", Scope(subsidiary_id=1, room_id=1), DAY)]
 
 
-def run(usecase, session=None):
-    return usecase.execute(ListAttendanceCommand(session=session or make_session()))
+def test_manager_is_scoped_to_own_site_with_optional_room():
+    use_case, query = build()
+    p = make_principal(RoleName.MANAGER, subsidiary_id=1)
+    run(use_case, p)
+    run(use_case, p, room_id=1)
+    assert query.calls[0] == ("day_sheet", Scope(subsidiary_id=1), None)
+    assert query.calls[1][1] == Scope(subsidiary_id=1, room_id=1)
 
 
-def test_lists_every_employee_of_the_room_even_without_records(usecase):
-    result = run(usecase)
-    assert sorted(s.employee.id for s in result) == [10, 11, 12]
-    assert all(s.attendances == () for s in result)
+def test_director_sees_all_sites_or_a_requested_one():
+    use_case, query = build()
+    p = make_principal(RoleName.DIRECTOR)
+    run(use_case, p)
+    run(use_case, p, subsidiary_id=2, room_id=2)
+    assert query.calls[0][1] == Scope(subsidiary_id=None)
+    assert query.calls[1][1] == Scope(subsidiary_id=2, room_id=2)
 
 
-def test_attaches_todays_entries_to_their_employee(usecase, attendances):
-    attendances.items.append(make_attendance(11, S.LATE))
-    attendances.items.append(make_attendance(12, S.ABSENT))
-    by_id = {s.employee.id: s for s in run(usecase)}
-    assert [a.status for a in by_id[11].attendances] == [S.LATE]
-    assert [a.status for a in by_id[12].attendances] == [S.ABSENT]
-    assert by_id[10].attendances == ()
+def test_employee_gets_403():
+    use_case, query = build()
+    with pytest.raises(AccessDeniedError):
+        run(use_case, make_principal(RoleName.EMPLOYEE))
+    assert query.calls == []
 
 
-def test_includes_every_entry_of_the_day(usecase, attendances):
-    attendances.items.append(make_attendance(11, S.EXITED))
-    attendances.items.append(make_attendance(11, S.ON_TIME))
-    by_id = {s.employee.id: s for s in run(usecase)}
-    assert sorted(a.status.value for a in by_id[11].attendances) == ["EXITED", "ON_TIME"]
+def test_coordinator_without_room_gets_403():
+    use_case, _ = build()
+    with pytest.raises(AccessDeniedError):
+        run(use_case, make_principal(RoleName.COORDINATOR, room_id=None))
 
 
-def test_ignores_entries_of_other_days(usecase, attendances):
-    attendances.items.append(make_attendance(11, S.ON_TIME, at=NOW - timedelta(days=1)))
-    by_id = {s.employee.id: s for s in run(usecase)}
-    assert by_id[11].attendances == ()
+def test_coordinator_cannot_ask_for_another_room_or_site():
+    use_case, _ = build()
+    p = make_principal(RoleName.COORDINATOR, subsidiary_id=1, room_id=1)
+    with pytest.raises(AccessDeniedError):
+        run(use_case, p, room_id=2)
+    with pytest.raises(AccessDeniedError):
+        run(use_case, p, subsidiary_id=2)
 
 
-def test_excludes_employees_of_other_rooms(usecase, attendances):
-    attendances.items.append(make_attendance(13, S.ON_TIME))
-    ids = [s.employee.id for s in run(usecase)]
-    assert 13 not in ids and 14 not in ids
+def test_manager_cannot_ask_for_another_site():
+    use_case, query = build()
+    with pytest.raises(AccessDeniedError):
+        run(use_case, make_principal(RoleName.MANAGER, subsidiary_id=1), subsidiary_id=2)
+    assert query.calls == []
 
 
-def test_caller_without_room_is_forbidden(usecase):
-    with pytest.raises(ForbiddenError):
-        run(usecase, make_session(employee_id=14))
+def test_manager_asking_for_room_of_another_site_gets_404():
+    use_case, _ = build()
+    with pytest.raises(RoomNotFoundError):
+        run(use_case, make_principal(RoleName.MANAGER, subsidiary_id=1), room_id=2)
 
 
-def test_unknown_caller(usecase):
-    with pytest.raises(EmployeeNotFoundError):
-        run(usecase, make_session(employee_id=999))
-
-
-def test_expired_session(usecase):
-    session = make_session(
-        issued_at=NOW - timedelta(hours=2), expires_at=NOW - timedelta(hours=1)
-    )
-    with pytest.raises(AuthenticationError):
-        run(usecase, session)
-
-
-def test_revoked_session(usecase, revoked):
-    revoked.revoke("token-1", NOW + timedelta(hours=1))
-    with pytest.raises(AuthenticationError):
-        run(usecase)
+def test_unknown_site_or_room_gets_404_for_director():
+    use_case, _ = build()
+    p = make_principal(RoleName.DIRECTOR)
+    with pytest.raises(SubsidiaryNotFoundError):
+        run(use_case, p, subsidiary_id=99)
+    with pytest.raises(RoomNotFoundError):
+        run(use_case, p, room_id=99)

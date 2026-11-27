@@ -1,70 +1,37 @@
-from dataclasses import dataclass
-
 from src.application.attendance.list.list_command import ListAttendanceCommand
-from src.application.errors import (
-    AuthenticationError,
-    EmployeeNotFoundError,
-    ForbiddenError,
-)
-from src.domain.models.employee import Employee
-from src.domain.models.employee_attendance import EmployeeAttendance
-from src.domain.ports.attendance_repository import AttendanceRepository
-from src.domain.ports.clock import Clock
-from src.domain.ports.employee_repository import EmployeeRepository
-from src.domain.ports.revoked_token_cache import RevokedTokenCache
-
-
-@dataclass(frozen=True)
-class EmployeeAttendanceSummary:
-    """An employee with the entries registered for them today.
-
-    `attendances` is empty when nothing was recorded yet. It may hold more
-    than one entry, since an EXITED entry can coexist with another one.
-    """
-
-    employee: Employee
-    attendances: tuple[EmployeeAttendance, ...]
+from src.application.errors import RoomNotFoundError, SubsidiaryNotFoundError
+from src.domain.models.attendance_view import RoomSheet
+from src.domain.policies.access_policy import attendance_scope
+from src.domain.ports.attendance_query import AttendanceQuery
+from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 
 
 class ListAttendanceUseCase:
     def __init__(
-        self,
-        employees: EmployeeRepository,
-        attendances: AttendanceRepository,
-        revoked_tokens: RevokedTokenCache,
-        clock: Clock,
+        self, attendances: AttendanceQuery, subsidiaries: SubsidiaryRepository
     ) -> None:
-        self._employees = employees
         self._attendances = attendances
-        self._revoked_tokens = revoked_tokens
-        self._clock = clock
+        self._subsidiaries = subsidiaries
 
-    def execute(self, command: ListAttendanceCommand) -> list[EmployeeAttendanceSummary]:
-        """Return every employee of the caller's room with today's attendance entries.
+    def execute(self, command: ListAttendanceCommand) -> list[RoomSheet]:
+        """Return one sheet per room inside the caller's scope, with coverage.
 
-        Employees without an entry today are included with an empty
-        `attendances`. Raises AuthenticationError when the session is expired
-        or revoked, EmployeeNotFoundError when the caller no longer exists, and
-        ForbiddenError when the caller has no room.
+        A Coordinator sees only their own room, a Manager the rooms of their
+        site (optionally one room) and a Director any site or room. Raises
+        AccessDeniedError when the caller lacks `read.attendance.*` or asks
+        for a site or room outside their scope, and SubsidiaryNotFoundError or
+        RoomNotFoundError when a requested site or room does not exist.
         """
-        session = command.session
-        now = self._clock.now()
-        if session.is_expired(now) or self._revoked_tokens.is_revoked(session.token_id):
-            raise AuthenticationError("invalid session")
-        caller = self._employees.find_by_id(session.employee_id)
-        if caller is None:
-            raise EmployeeNotFoundError("caller does not exist")
-        if caller.room_id is None:
-            raise ForbiddenError("caller has no room assigned")
-
-        employees = self._employees.list_by_room(caller.room_id)
-        entries = self._attendances.list_by_employees_on_day(
-            [e.id for e in employees], now.date()
-        )
-        return [
-            EmployeeAttendanceSummary(
-                employee=e,
-                attendances=tuple(a for a in entries if a.employee_id == e.id),
-            )
-            for e in employees
-        ]
+        principal = command.principal
+        scope = attendance_scope(principal, command.subsidiary_id, command.room_id)
+        if command.subsidiary_id is not None:
+            if self._subsidiaries.find_by_id(command.subsidiary_id) is None:
+                raise SubsidiaryNotFoundError("subsidiary does not exist")
+        if command.room_id is not None:
+            room = self._subsidiaries.find_room(command.room_id)
+            if room is None or (
+                scope.subsidiary_id is not None
+                and room.subsidiary_id != scope.subsidiary_id
+            ):
+                raise RoomNotFoundError("room does not exist")
+        return self._attendances.day_sheet(scope, command.date)

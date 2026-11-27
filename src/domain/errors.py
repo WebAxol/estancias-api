@@ -28,3 +28,11 @@ class InvalidCapacitationError(DomainError):
 
 class InvalidIncidentError(DomainError):
     pass
+
+
+class AccessDeniedError(DomainError):
+    """The caller lacks the permission, or the target is outside their scope."""
+
+
+class InvalidPageError(DomainError):
+    """`limit` or `offset` is out of range. The message names the field."""

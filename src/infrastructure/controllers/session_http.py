@@ -6,16 +6,47 @@ from src.application.session.login.login_command import LoginCommand
 from src.application.session.login.login_usecase import LoginUseCase
 from src.application.session.logout.logout_command import LogoutCommand
 from src.application.session.logout.logout_usecase import LogoutUseCase
+from src.application.session.profile.profile_command import ProfileCommand
+from src.application.session.profile.profile_usecase import ProfileUseCase
+from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
+from src.domain.models.profile import Profile
 from src.domain.ports.token_issuer import TokenIssuer
-from src.infrastructure.controllers.http_common import authenticate, respond, success
+from src.infrastructure.controllers.http_common import (
+    authenticate,
+    respond,
+    success,
+)
+
+
+def _profile_body(profile: Profile) -> dict[str, Any]:
+    return {
+        "employee_id": profile.employee_id,
+        "name": profile.name,
+        "email": profile.email,
+        "role_id": profile.role_id,
+        "role_name": profile.role_name.value,
+        "role_alias": profile.role_alias,
+        "subsidiary_id": profile.subsidiary_id,
+        "subsidiary_name": profile.subsidiary_name,
+        "room_id": profile.room_id,
+        "permissions": sorted(profile.permissions),
+        "privacy_notice_accepted": profile.privacy_notice_accepted,
+    }
 
 
 class SessionController:
     def __init__(
-        self, login: LoginUseCase, logout: LogoutUseCase, tokens: TokenIssuer
+        self,
+        login: LoginUseCase,
+        logout: LogoutUseCase,
+        profile: ProfileUseCase,
+        authenticator: AuthenticateUseCase,
+        tokens: TokenIssuer,
     ) -> None:
         self._login = login
         self._logout = logout
+        self._profile = profile
+        self._authenticator = authenticator
         self._tokens = tokens
 
     def login(self, body: dict[str, Any]) -> JSONResponse:
@@ -23,22 +54,32 @@ class SessionController:
             command = LoginCommand(
                 email=body.get("email"), password=body.get("password")
             )
-            issued = self._login.execute(command)
+            result = self._login.execute(command)
+            issued, profile = result.issued, result.profile
             return success(
                 "login successful",
                 {
                     "access_token": issued.access_token,
                     "token_type": "bearer",
                     "expires_at": issued.session.expires_at.isoformat(),
+                    "profile": _profile_body(profile),
                 },
             )
 
         return respond(action)
 
+    def profile(self, authorization: str | None) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            profile = self._profile.execute(ProfileCommand(principal=principal))
+            return success("profile retrieved", _profile_body(profile))
+
+        return respond(action)
+
     def logout(self, authorization: str | None) -> JSONResponse:
         def action() -> JSONResponse:
-            session = authenticate(self._tokens, authorization)
-            self._logout.execute(LogoutCommand(session=session))
+            principal = authenticate(self._authenticator, authorization)
+            self._logout.execute(LogoutCommand(session=principal.session))
             return success("logout successful")
 
         return respond(action)

@@ -4,7 +4,9 @@ from datetime import datetime, timedelta, timezone
 import jwt
 
 from src.domain.errors import InvalidSessionError, InvalidTokenError
+from src.domain.models.role_name import RoleName
 from src.domain.models.session import IssuedSession, Session
+from src.domain.models.token_claims import TokenClaims
 from src.domain.ports.clock import Clock
 from src.domain.ports.token_issuer import TokenIssuer
 
@@ -12,7 +14,8 @@ _ALGORITHM = "HS256"
 
 
 class JwtTokenIssuer(TokenIssuer):
-    """Signs HS256 JWTs. Claims: sub (employee id), role, jti (token id), iat, exp."""
+    """Signs HS256 JWTs. Claims: sub (employee id), role (role id), role_name,
+    subsidiary (omitted for the Director), permissions, jti (token id), iat, exp."""
 
     def __init__(self, secret: str, ttl: timedelta, clock: Clock) -> None:
         if not secret:
@@ -23,23 +26,30 @@ class JwtTokenIssuer(TokenIssuer):
         self._ttl = ttl
         self._clock = clock
 
-    def issue(self, employee_id: int, role_id: int) -> IssuedSession:
+    def issue(self, claims: TokenClaims) -> IssuedSession:
         issued_at = self._clock.now()
         session = Session(
-            employee_id=employee_id,
-            role_id=role_id,
+            employee_id=claims.employee_id,
+            role_id=claims.role_id,
+            role_name=claims.role_name,
+            subsidiary_id=claims.subsidiary_id,
+            permissions=claims.permissions,
             token_id=uuid.uuid4().hex,
             issued_at=issued_at,
             expires_at=issued_at + self._ttl,
         )
-        claims = {
-            "sub": str(employee_id),
-            "role": role_id,
+        payload = {
+            "sub": str(session.employee_id),
+            "role": session.role_id,
+            "role_name": session.role_name.value,
+            "permissions": sorted(session.permissions),
             "jti": session.token_id,
             "iat": int(session.issued_at.timestamp()),
             "exp": int(session.expires_at.timestamp()),
         }
-        token = jwt.encode(claims, self._secret, algorithm=_ALGORITHM)
+        if session.subsidiary_id is not None:
+            payload["subsidiary"] = session.subsidiary_id
+        token = jwt.encode(payload, self._secret, algorithm=_ALGORITHM)
         return IssuedSession(session=session, access_token=token)
 
     def verify(self, access_token: str) -> Session:
@@ -51,9 +61,18 @@ class JwtTokenIssuer(TokenIssuer):
                 algorithms=[_ALGORITHM],
                 options={"verify_exp": False, "verify_iat": False},
             )
+            permissions = claims["permissions"]
+            if not isinstance(permissions, list) or not all(
+                isinstance(p, str) for p in permissions
+            ):
+                raise ValueError("permissions must be a list of strings")
+            subsidiary = claims.get("subsidiary")
             session = Session(
                 employee_id=int(claims["sub"]),
                 role_id=int(claims["role"]),
+                role_name=RoleName(claims["role_name"]),
+                subsidiary_id=None if subsidiary is None else int(subsidiary),
+                permissions=frozenset(permissions),
                 token_id=str(claims["jti"]),
                 issued_at=datetime.fromtimestamp(claims["iat"], tz=timezone.utc),
                 expires_at=datetime.fromtimestamp(claims["exp"], tz=timezone.utc),

@@ -1,5 +1,5 @@
-from dataclasses import dataclass, field
-from datetime import datetime, time
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, time
 from enum import Enum
 
 from src.domain.errors import DomainError, InvalidEmployeeError, InvalidScheduleError
@@ -88,8 +88,12 @@ class Employee:
     name: str
     email: str
     password_hash: str = field(repr=False)
+    personnel_type_id: int = 0
     room_id: int | None = None
     schedule_id: int | None = None
+    hired_at: date | None = None  # None = database default (today)
+    terminated_at: date | None = None
+    termination_reason: str | None = None
     id: int | None = None
 
     def __post_init__(self) -> None:
@@ -99,6 +103,24 @@ class Employee:
             raise InvalidEmployeeError("email is not valid")
         if not self.password_hash:
             raise InvalidEmployeeError("password_hash must not be empty")
+
+        if self.terminated_at is not None and self.hired_at is not None \
+                and self.terminated_at < self.hired_at:
+            raise InvalidEmployeeError("terminated_at must not be earlier than hired_at")
+
+    def terminate(self, on: date, reason: str) -> "Employee":
+        """Return a copy terminated on `on`. Does not change this instance."""
+        if self.terminated_at is not None:
+            raise InvalidEmployeeError("employee is already terminated")
+        if self.hired_at is not None and on < self.hired_at:
+            raise InvalidEmployeeError("termination date must not be earlier than hired_at")
+        return replace(self, terminated_at=on, termination_reason=reason)
+
+    def reinstate(self) -> "Employee":
+        """Return a copy with the termination cleared."""
+        if self.terminated_at is None:
+            raise InvalidEmployeeError("employee is not terminated")
+        return replace(self, terminated_at=None, termination_reason=None)
 
     def assign_schedule(self, schedule_id: int) -> None:
         self.schedule_id = schedule_id
