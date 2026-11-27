@@ -1201,6 +1201,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062858
+      },
+      {
+        "executionId": "f214c1de-2dc1-45f2-97e7-65a55a4ce718",
+        "chatSessionId": "sess_761bd37e-5ae6-4ce5-8d5c-5578a7708b02",
+        "timestamp": 1795744603338
+      },
+      {
+        "executionId": "f214c1de-2dc1-45f2-97e7-65a55a4ce718",
+        "chatSessionId": "sess_761bd37e-5ae6-4ce5-8d5c-5578a7708b02",
+        "timestamp": 1795744758845
       }
     ],
     "17.2 Report use cases": [
@@ -1218,6 +1228,16 @@
         "executionId": "88fdb33f-71de-4c2d-891a-cdb9fe957ae5",
         "chatSessionId": "sess_8aca4edf-e3bb-4b73-8473-7324b8d2af92",
         "timestamp": 1795730062936
+      },
+      {
+        "executionId": "43cc7126-ff45-425e-bdfc-c8b963bfd724",
+        "chatSessionId": "sess_88004543-2406-4f8b-991d-37b390322747",
+        "timestamp": 1795744809299
+      },
+      {
+        "executionId": "43cc7126-ff45-425e-bdfc-c8b963bfd724",
+        "chatSessionId": "sess_88004543-2406-4f8b-991d-37b390322747",
+        "timestamp": 1795744931679
       }
     ],
     "17.3 CSV encoder and `GET /report/{kind}`": [

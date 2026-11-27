@@ -33,6 +33,7 @@ from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.models.coordinator_summary import CoordinatorSummary
 from src.domain.ports.coordinator_query import CoordinatorQuery
 from src.domain.ports.incident_query import IncidentQuery
+from src.domain.ports.report_query import ReportQuery
 from src.domain.ports.incident_repository import IncidentRepository
 from src.domain.ports.incident_type_repository import IncidentTypeRepository
 from src.domain.ports.password_hasher import PasswordHasher
@@ -630,3 +631,36 @@ def make_incident(id=1, created_by=10, employee_ids=(11,), incident_type_id=2) -
         metadata=metadata,
         id=id,
     )
+
+
+class FakeReportQuery(ReportQuery):
+    """Returns the rows it is given and records (method, scope, date_from, date_to) of each call."""
+
+    def __init__(self, turnover=(), attendance=(), absences=(), incidents=(), personnel_changes=()) -> None:
+        self._rows = {
+            "turnover": list(turnover),
+            "attendance": list(attendance),
+            "absences": list(absences),
+            "incidents": list(incidents),
+            "personnel_changes": list(personnel_changes),
+        }
+        self.calls: list[tuple] = []
+
+    def _answer(self, kind, scope, date_from, date_to):
+        self.calls.append((kind, scope, date_from, date_to))
+        return list(self._rows[kind])
+
+    def turnover(self, scope, date_from, date_to):
+        return self._answer("turnover", scope, date_from, date_to)
+
+    def attendance(self, scope, date_from, date_to):
+        return iter(self._answer("attendance", scope, date_from, date_to))
+
+    def absences(self, scope, date_from, date_to):
+        return iter(self._answer("absences", scope, date_from, date_to))
+
+    def incidents(self, scope, date_from, date_to):
+        return iter(self._answer("incidents", scope, date_from, date_to))
+
+    def personnel_changes(self, scope, date_from, date_to):
+        return iter(self._answer("personnel_changes", scope, date_from, date_to))

@@ -199,11 +199,11 @@ Conventions for every task:
     - `coordinator/list` (`GET /coordinator`, with `incident_count` and `last_incident_at`) and `coordinator/incidents` (`GET /coordinator/{id}/incident`). A Coordinator caller gets 403. Adapter tests.
     - _Requirements: 17.1, 17.2_
 
-- [ ] 17. Reports and CSV
-  - [ ] 17.1 `ReportQuery` (Postgres)
+- [~] 17. Reports and CSV
+  - [x] 17.1 `ReportQuery` (Postgres)
     - `turnover` with `generate_series` over months, and four row iterators using server-side cursors with `itersize=1000`. Adapter tests with known data: hires, departures, absent days, headcount, a transfer.
     - _Requirements: 13.2, 13.3, 14.5_
-  - [ ] 17.2 Report use cases
+  - [x] 17.2 Report use cases
     - `report/turnover` (previous month by default, 24-month cap, `turnover_rate` in the domain) and `report/attendance`, `absences`, `incidents`, `personnel_changes` (92-day cap for attendance and absences), scope through `resolve_scope("report")`.
     - _Requirements: 13.1, 13.2, 13.4, 14.2, 14.4, 14.6_
   - [ ] 17.3 CSV encoder and `GET /report/{kind}`
