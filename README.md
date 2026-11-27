@@ -78,18 +78,9 @@ The response contains the access token. Send it as `Authorization: Bearer <token
 ```bash
 pytest
 ```
-`pytest.ini` already sets the path and the `tests/` directory. Command, access policy and use case tests run without a database, using the fakes in `tests/fakes.py`.
-The PostgreSQL adapter and HTTP tests need a real database and are skipped unless `TEST_POSTGRES_DSN` is set. The DSN must belong to a user that can create and drop databases, for example:
-```bash
-TEST_POSTGRES_DSN=postgresql://estancias_user:<password>@localhost:5432/postgres pytest
-```
-`tests/conftest.py` creates a temporary database `api_test_<pid>`, applies every file in `../db/migrations`, and drops the database at the end, so existing data is not touched. Some older adapter tests under `tests/infrastructure/repository` and `tests/infrastructure/http` still read `TEST_DATABASE_URL` and are skipped without it.
-### Performance tests
-Performance tests are marked `perf` and are skipped by default. They run login, `POST /attendance` (20 records), `GET /attendance`, `GET /coverage` and `GET /employee` against a database loaded with `../db/seeds/load-test-seed.sql` (60 or more sites, 30 days of attendance) and expect a p95 under 3 seconds over 10 sequential calls. Load the seed by hand into a scratch database (never production), then run:
-```bash
-pytest -m perf
-```
-Check `pytest.ini` and `tests/perf/` for the exact variables the perf tests read.
+`pytest.ini` already sets the path and the `tests/` directory. All tests here run without a database or any other external service, using the fakes in `tests/fakes.py`. CI (`.github/workflows/ci.yml`) runs them on every pull request.
+
+Tests that need a real PostgreSQL database (adapter, full-app HTTP and performance tests) live in the [estancias-integration](https://github.com/WebAxol/estancias-integration) repository, which pulls this repository and `estancias-db` as submodules. See its README for `TEST_POSTGRES_DSN`, `TEST_DATABASE_URL` and how to run them.
 ## Deploy
 
 There is no Dockerfile or CI pipeline in the repository. The steps below deploy on a Linux host.
