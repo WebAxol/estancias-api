@@ -8,3 +8,4 @@ python-dotenv==1.0.1
 psycopg[binary]==3.3.9
 psycopg_pool==3.3.3
 hypothesis==6.152.9
+prometheus-client==0.21.1
