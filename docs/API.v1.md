@@ -202,6 +202,23 @@ Responses:
 - 403 `FORBIDDEN`: the caller lacks the permission (an Employee), a Coordinator has no room, or the requested site or room is outside the caller's scope.
 - 404 `NOT_FOUND`: the requested site or room does not exist.
 History entry: the Attendance object plus `employee_name`, `room_id`, `schedule_id` and `registered_by_name` (name of the employee who registered the entry).
+### GET - Coverage
+`GET /coverage`. Requires `read.attendance.local` or `read.attendance.global`. Returns one row per site with its staffing for a work date, incomplete sites first. It runs a fixed number of queries whatever the number of sites.
+Rows per role: a Coordinator and a Manager get their own site, a Director every site.
+Query parameters (all optional):
+- `date`: work date `YYYY-MM-DD`. Default: today in each site's time zone.
+- `subsidiary_id`: narrows to one site. A Coordinator or Manager may only pass their own site.
+Responses:
+- 200 `data`: `{ "sites": [Site coverage] }`. Sites with `complete = false` come first, then ordered by site id.
+- 400 `INVALID_REQUEST`: `date` is not `YYYY-MM-DD`, or `subsidiary_id` is not a positive integer.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks the permission (an Employee), or the requested site is not the caller's.
+- 404 `NOT_FOUND`: the requested site does not exist.
+Site coverage:
+```json
+{ "subsidiary_id": 2, "name": "Seed Puebla", "date": "2026-11-26", "required": 14, "assigned": 15, "absent": 3, "present": 11, "rooms_below_minimum": 1, "complete": false }
+```
+The numbers are the sums over the site's rooms (same definitions as the room `coverage` of `GET /attendance`). `complete` is `true` when no room is below its minimum, so a site with no minimums is complete. `assigned` uses the employees' current rooms, so a past `date` reflects today's room assignments.
 ### POST - Record
 `POST /attendance`. Requires authentication. Records today's attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved.
 

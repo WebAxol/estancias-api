@@ -4,6 +4,8 @@ from uuid import UUID
 
 from fastapi.responses import JSONResponse
 
+from src.application.attendance.coverage.coverage_command import CoverageCommand
+from src.application.attendance.coverage.coverage_usecase import CoverageUseCase
 from src.application.attendance.history.history_command import AttendanceHistoryCommand
 from src.application.attendance.history.history_usecase import AttendanceHistoryUseCase
 from src.application.attendance.list.list_command import ListAttendanceCommand
@@ -27,6 +29,7 @@ from src.application.session.authenticate.authenticate_usecase import Authentica
 from src.domain.models.attendance_entry import AttendanceStatus, AttendanceEntry
 from src.domain.ports.token_issuer import TokenIssuer
 from src.domain.models.attendance_view import AttendanceView, RoomSheet
+from src.domain.models.coverage import SiteCoverage
 from src.infrastructure.controllers.employee_http import (
     _parse_int_with_default,
     _parse_optional_int,
@@ -132,6 +135,20 @@ def _sheet_to_dict(sheet: RoomSheet) -> dict[str, Any]:
     }
 
 
+def _site_coverage_to_dict(site: SiteCoverage) -> dict[str, Any]:
+    return {
+        "subsidiary_id": site.subsidiary_id,
+        "name": site.name,
+        "date": None if site.work_date is None else site.work_date.isoformat(),
+        "required": site.required,
+        "assigned": site.assigned,
+        "absent": site.absent,
+        "present": site.present,
+        "rooms_below_minimum": site.rooms_below_minimum,
+        "complete": site.complete,
+    }
+
+
 def _parse_entries(body: dict[str, Any]) -> tuple[AttendanceRecordItem, ...]:
     records = body.get("records")
     if not isinstance(records, list):
@@ -189,6 +206,7 @@ class AttendanceController:
         authenticator: AuthenticateUseCase,
         exit_group: ExitAttendanceUseCase,
         history: AttendanceHistoryUseCase | None = None,
+        coverage: CoverageUseCase | None = None,
     ) -> None:
         self._record = record
         self._list = list_attendance
@@ -199,6 +217,7 @@ class AttendanceController:
         self._authenticator = authenticator
         self._exit_group = exit_group
         self._history = history
+        self._coverage = coverage
 
     def record(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
@@ -280,6 +299,28 @@ class AttendanceController:
                     "attendances": [_history_to_dict(v) for v in result.items],
                     "total": result.total,
                 },
+            )
+
+        return respond(action)
+
+    def coverage(
+        self,
+        authorization: str | None,
+        day: str | None,
+        subsidiary_id: str | None,
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            sites = self._coverage.execute(
+                CoverageCommand(
+                    principal=principal,
+                    date=_parse_date(day),
+                    subsidiary_id=_parse_optional_int(subsidiary_id),
+                )
+            )
+            return success(
+                "coverage listed",
+                {"sites": [_site_coverage_to_dict(s) for s in sites]},
             )
 
         return respond(action)

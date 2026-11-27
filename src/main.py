@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from psycopg.conninfo import make_conninfo
 from psycopg_pool import ConnectionPool
 
+from src.application.attendance.coverage.coverage_usecase import CoverageUseCase
 from src.application.attendance.history.history_usecase import AttendanceHistoryUseCase
 from src.application.attendance.list.list_usecase import ListAttendanceUseCase
 from src.application.attendance.exit.exit_usecase import ExitAttendanceUseCase
@@ -76,7 +77,7 @@ from src.infrastructure.repository.postgres_employee_capacitation_repository imp
 from src.infrastructure.repository.postgres_employee_repository import (
     PostgresEmployeeRepository,
 )
-from src.infrastructure.routes.attendance import build_attendance_router
+from src.infrastructure.routes.attendance import build_attendance_router, build_coverage_router
 from src.infrastructure.routes.capacitation import build_capacitation_router
 from src.infrastructure.routes.catalog import build_catalog_router
 from src.infrastructure.routes.employee import build_employee_router
@@ -208,6 +209,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         authenticator,
         ExitAttendanceUseCase(employees, subsidiaries, attendances, clock),
         AttendanceHistoryUseCase(attendance_query, subsidiaries),
+        CoverageUseCase(attendance_query, subsidiaries),
     )
     capacitation_controller = CapacitationController(
         CreateCapacitationUseCase(employees, capacitations, revoked_tokens, clock),
@@ -236,6 +238,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     app.include_router(build_employee_router(employee_controller))
     app.include_router(build_catalog_router(catalog_controller))
     app.include_router(build_attendance_router(attendance_controller))
+    app.include_router(build_coverage_router(attendance_controller))
     app.include_router(build_capacitation_router(capacitation_controller))
     app.include_router(build_subsidiary_router(subsidiary_controller))
     return app

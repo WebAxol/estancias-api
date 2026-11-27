@@ -163,7 +163,7 @@ Conventions for every task:
   - [x] 12.4 `attendance/history`
     - `GET /attendance/history`, date range of 92 days at most, filters, pagination, audit fields with the registering employee's name.
     - _Requirements: 9.1, 9.2, 9.3, 9.4_
-  - [ ] 12.5 `attendance/coverage`
+  - [x] 12.5 `attendance/coverage`
     - `GET /coverage`, incomplete sites first, fixed number of queries regardless of site count.
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
   - [ ] 12.6 Property test: no duplicate arrivals

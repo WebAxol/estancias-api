@@ -71,3 +71,17 @@ def build_attendance_router(controller: AttendanceController) -> APIRouter:
         return controller.list_self(authorization, date)
 
     return router
+
+
+def build_coverage_router(controller: AttendanceController) -> APIRouter:
+    router = APIRouter(tags=["attendance"])
+
+    @router.get("/coverage", openapi_extra=permission_extra("read.attendance.*"))
+    def coverage(
+        authorization: str | None = Header(None),
+        date: str | None = Query(None),
+        subsidiary_id: str | None = Query(None),
+    ):
+        return controller.coverage(authorization, date, subsidiary_id)
+
+    return router
