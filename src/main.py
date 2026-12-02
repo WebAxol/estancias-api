@@ -220,11 +220,12 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
             hasher,
             tokens,
             clock,
+            subsidiaries,
             max_failures=int(env.get("LOGIN_MAX_FAILURES", "5")),
             lock_minutes=int(env.get("LOGIN_LOCK_MINUTES", "15")),
         ),
         LogoutUseCase(revoked_tokens),
-        ProfileUseCase(employees),
+        ProfileUseCase(employees, subsidiaries),
         authenticator,
         tokens,
     )

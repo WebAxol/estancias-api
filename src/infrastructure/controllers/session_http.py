@@ -27,7 +27,6 @@ def _profile_body(profile: Profile) -> dict[str, Any]:
         "role_name": profile.role_name.value,
         "role_alias": profile.role_alias,
         "subsidiary_id": profile.subsidiary_id,
-        "subsidiary_name": profile.subsidiary_name,
         "room_id": profile.room_id,
         "permissions": sorted(profile.permissions),
         "privacy_notice_accepted": profile.privacy_notice_accepted,

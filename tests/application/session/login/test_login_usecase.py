@@ -10,6 +10,7 @@ from tests.fakes import (
     NOW,
     FakeClock,
     FakeEmployeeRepository,
+    FakeSubsidiaryRepository,
     FakeLoginAttemptRepository,
     FakePasswordHasher,
     FakeRoleRepository,
@@ -31,7 +32,8 @@ def employees():
 @pytest.fixture
 def usecase(employees, hasher, tokens, attempts):
     return LoginUseCase(
-        employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock()
+        employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock(),
+        FakeSubsidiaryRepository(),
     )
 def test_valid_credentials_return_session_and_profile(usecase, tokens, attempts):
     result = usecase.execute(LoginCommand("ana@example.com", "secret"))
@@ -42,6 +44,7 @@ def test_valid_credentials_return_session_and_profile(usecase, tokens, attempts)
     assert (claims.employee_id, claims.role_id) == (10, 2)
     assert claims.role_name is RoleName.COORDINATOR
     assert claims.subsidiary_id == 1
+    assert profile.subsidiary.id == 1
     assert claims.permissions == DEFAULT_PERMISSIONS[RoleName.COORDINATOR]
     assert profile.name == "Ana" and profile.room_id == 5
     assert profile.role_name is RoleName.COORDINATOR
@@ -50,10 +53,14 @@ def test_valid_credentials_return_session_and_profile(usecase, tokens, attempts)
     assert attempts.attempts == [("ana@example.com", NOW, True)]
 def test_director_has_no_subsidiary(hasher, tokens, attempts):
     employees = FakeEmployeeRepository(make_employee(role_id=4, subsidiary_id=3))
-    uc = LoginUseCase(employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock())
+    uc = LoginUseCase(
+        employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock(),
+        FakeSubsidiaryRepository(),
+    )
     result = uc.execute(LoginCommand("ana@example.com", "secret"))
     assert tokens.calls[0].subsidiary_id is None
     assert result.profile.subsidiary_id is None
+    assert result.profile.subsidiary is None
 def test_wrong_password_is_rejected_and_recorded(usecase, tokens, attempts):
     with pytest.raises(AuthenticationError):
         usecase.execute(LoginCommand("ana@example.com", "wrong"))
@@ -89,7 +96,10 @@ def test_lock_after_max_failures_skips_password_check_and_recording(
     assert len(attempts.attempts) == recorded
 def test_lock_ends_after_the_window(employees, hasher, tokens, attempts):
     clock = FakeClock()
-    uc = LoginUseCase(employees, FakeRoleRepository(), attempts, hasher, tokens, clock)
+    uc = LoginUseCase(
+        employees, FakeRoleRepository(), attempts, hasher, tokens, clock,
+        FakeSubsidiaryRepository(),
+    )
     for _ in range(5):
         with pytest.raises(AuthenticationError):
             uc.execute(LoginCommand("ana@example.com", "wrong"))
