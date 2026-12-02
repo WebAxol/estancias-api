@@ -100,7 +100,7 @@ Lists that accept `limit` (default 200, 1 to 1000) and `offset` (default 0) retu
   "role_id": 2,
   "role_name": "Coordinator",
   "role_alias": null,
-  "personnel_type_id": 0,
+  "personnel_type": "Unspecified",
   "subsidiary_id": 1,
   "room_id": null,
   "schedule_id": null,
@@ -108,7 +108,7 @@ Lists that accept `limit` (default 200, 1 to 1000) and `offset` (default 0) retu
   "terminated_at": null
 }
 ```
-`role_alias` is the alias of the employee's own site, `null` when none. `password_hash` is never returned.
+`role_alias` is the alias of the employee's own site, `null` when none. `password_hash` is never returned. `personnel_type` is the name of the personnel type (for example `"Kitchen staff"`). Requests still take `personnel_type_id`.
 
 ## Session
 
@@ -249,7 +249,7 @@ Request body:
 | `hired_at`          | string  | no       | `YYYY-MM-DD`. Defaults to today.                                      |
 
 Responses:
-- 201 `data`: `{ "employee": Employee }` with `id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `personnel_type_id`, `subsidiary_id`, `room_id`, `schedule_id`, `hired_at`, `terminated_at`.
+- 201 `data`: `{ "employee": Employee }` with `id`, `name`, `email`, `role_id`, `role_name`, `role_alias`, `personnel_type`, `subsidiary_id`, `room_id`, `schedule_id`, `hired_at`, `terminated_at`.
 - 400 `INVALID_REQUEST`: malformed body, unknown `role_id`, unknown `personnel_type_id` or `schedule_id`, or `room_id` of another site.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: the role or site breaks the assignment rule.

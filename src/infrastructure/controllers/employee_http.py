@@ -65,7 +65,7 @@ def _view_to_dict(view: EmployeeView) -> dict[str, Any]:
         "role_id": e.role_id,
         "role_name": view.role_name.value,
         "role_alias": view.role_alias,
-        "personnel_type_id": e.personnel_type_id,
+        "personnel_type": view.personnel_type_name,
         "subsidiary_id": e.subsidiary_id,
         "room_id": e.room_id,
         "schedule_id": e.schedule_id,
