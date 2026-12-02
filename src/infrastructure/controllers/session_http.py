@@ -9,15 +9,26 @@ from src.application.session.logout.logout_usecase import LogoutUseCase
 from src.application.session.profile.profile_command import ProfileCommand
 from src.application.session.profile.profile_usecase import ProfileUseCase
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
-from src.application.subsidiary.get.get_usecase import GetSubsidiaryUseCase
-from src.application.subsidiary.get.get_command import GetSubsidiaryUseCaseCommand
 from src.domain.models.profile import Profile
+from src.domain.models.subsidiary import Subsidiary
 from src.domain.ports.token_issuer import TokenIssuer
 from src.infrastructure.controllers.http_common import (
     authenticate,
     respond,
     success,
 )
+
+
+def _subsidiary_body(site: Subsidiary | None) -> dict[str, Any] | None:
+    if site is None:
+        return None
+    return {
+        "id": site.id,
+        "name": site.name,
+        "timezone": site.timezone,
+        "latitude": site.latitude,
+        "longitude": site.longitude,
+    }
 
 
 def _profile_body(profile: Profile) -> dict[str, Any]:
@@ -27,8 +38,9 @@ def _profile_body(profile: Profile) -> dict[str, Any]:
         "email": profile.email,
         "role_id": profile.role_id,
         "role_name": profile.role_name.value,
+        "subsidiary_id": profile.subsidiary_id,
+        "subsidiary": _subsidiary_body(profile.subsidiary),
         "role_alias": profile.role_alias,
-        "subsidiary": profile.subsidiary,
         "room_id": profile.room_id,
         "permissions": sorted(profile.permissions),
         "privacy_notice_accepted": profile.privacy_notice_accepted,
@@ -42,7 +54,6 @@ class SessionController:
         logout: LogoutUseCase,
         profile: ProfileUseCase,
         authenticator: AuthenticateUseCase,
-        subsidiary: GetSubsidiaryUseCase,
         tokens: TokenIssuer,
     ) -> None:
         self._login = login
