@@ -692,8 +692,9 @@ Columns, in this order:
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json
-{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City" }
+{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City", "latitude": 25.6866, "longitude": -100.3161 }
 ```
+`latitude` and `longitude` are decimal degrees (WGS 84). Both are `null` when the site has no location.
 Room:
 ```json
 { "id": 3, "subsidiary_id": 1, "name": "Sala 1", "required_personal": 4, "assigned_count": 2 }

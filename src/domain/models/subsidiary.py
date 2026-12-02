@@ -6,6 +6,8 @@ class Subsidiary:
     id: int
     name: str
     timezone: str  # IANA name
+    latitude: float | None = None  # decimal degrees, WGS 84
+    longitude: float | None = None
 
 
 @dataclass(frozen=True)

@@ -16,7 +16,13 @@ from src.infrastructure.controllers.http_common import authenticate, respond, su
 
 
 def _subsidiary_to_dict(site: Subsidiary) -> dict[str, Any]:
-    return {"id": site.id, "name": site.name, "timezone": site.timezone}
+    return {
+        "id": site.id,
+        "name": site.name,
+        "timezone": site.timezone,
+        "latitude": site.latitude,
+        "longitude": site.longitude,
+    }
 
 
 def _room_to_dict(room: Room) -> dict[str, Any]:
