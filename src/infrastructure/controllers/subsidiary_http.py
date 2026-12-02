@@ -24,6 +24,7 @@ def _subsidiary_to_dict(site: Subsidiary) -> dict[str, Any]:
         "timezone": site.timezone,
         "latitude": site.latitude,
         "longitude": site.longitude,
+        "direction": site.direction,
     }
 
 

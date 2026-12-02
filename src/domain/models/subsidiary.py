@@ -8,6 +8,7 @@ class Subsidiary:
     timezone: str  # IANA name
     latitude: float | None = None  # decimal degrees, WGS 84
     longitude: float | None = None
+    direction: str | None = None  # street address
 
 
 @dataclass(frozen=True)

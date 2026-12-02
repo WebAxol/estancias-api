@@ -132,7 +132,7 @@ Responses:
 
 Responses:
 - 200 `data`: `profile` object with `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `subsidiary`, `room_id` and `permissions`.
-`subsidiary` is the caller's full site (`id`, `name`, `timezone`, `latitude`, `longitude`), or `null` for a Director. Login returns the same object inside `profile`.
+`subsidiary` is the caller's full site (`id`, `name`, `timezone`, `latitude`, `longitude`, `direction`), or `null` for a Director. Login returns the same object inside `profile`.
 - 401 `UNAUTHENTICATED`: missing, invalid, expired or revoked token, terminated employee, or a role, site or room change after the token was issued.
 
 ### DELETE - Logout
@@ -693,9 +693,9 @@ Columns, in this order:
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json
-{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City", "latitude": 25.6866, "longitude": -100.3161 }
+{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City", "latitude": 25.6866, "longitude": -100.3161, "direction": "Av. Constitucion 100, Monterrey" }
 ```
-`latitude` and `longitude` are decimal degrees (WGS 84). Both are `null` when the site has no location.
+`latitude` and `longitude` are decimal degrees (WGS 84). Both are `null` when the site has no location. `direction` is the street address as a string, or `null` when not set.
 Room:
 ```json
 { "id": 3, "subsidiary_id": 1, "name": "Sala 1", "required_personal": 4, "assigned_count": 2 }

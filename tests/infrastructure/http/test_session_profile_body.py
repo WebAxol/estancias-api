@@ -21,6 +21,7 @@ def test_body_includes_full_subsidiary():
         "timezone": "America/Monterrey",
         "latitude": 25.6866,
         "longitude": -100.3161,
+        "direction": None,
     }
 
 
