@@ -706,6 +706,13 @@ Responses:
 - 200 `data`: `{ "subsidiaries": [Subsidiary] }`.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: the caller lacks the permission.
+### GET - Get own site
+`GET /subsidiary/me`. Requires `read.employee.local` or `read.employee.global` (`x-permission: read.employee.*`). Returns the caller's own site.
+Responses:
+- 200 `data`: `{ "subsidiary": Subsidiary }`.
+- 401 `UNAUTHENTICATED`.
+- 403 `FORBIDDEN`: the caller lacks the permission.
+- 404 `NOT_FOUND`: the caller has no site (a Director) or the site does not exist.
 ### GET - List rooms
 `GET /room`. Requires `read.employee.*`. Rooms ordered by id.
 Query:

@@ -65,6 +65,7 @@ from src.application.employee.update.update_usecase import UpdateEmployeeUseCase
 from src.application.employee.terminate.terminate_usecase import TerminateEmployeeUseCase
 from src.application.employee.reinstate.reinstate_usecase import ReinstateEmployeeUseCase
 from src.application.employee.password.change.change_usecase import ChangePasswordUseCase
+from src.application.subsidiary.get.get_usecase import GetSubsidiaryUseCase
 from src.application.subsidiary.list.list_usecase import ListSubsidiariesUseCase
 from src.application.subsidiary.rooms.create.create_usecase import CreateRoomUseCase
 from src.application.subsidiary.rooms.list.list_usecase import ListRoomsUseCase
@@ -304,6 +305,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
 
     subsidiary_controller = SubsidiaryController(
         ListSubsidiariesUseCase(subsidiaries),
+        GetSubsidiaryUseCase(subsidiaries),
         ListRoomsUseCase(subsidiaries),
         CreateRoomUseCase(subsidiaries),
         UpdateRoomUseCase(subsidiaries),
