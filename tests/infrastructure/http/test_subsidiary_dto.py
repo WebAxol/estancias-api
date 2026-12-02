@@ -10,9 +10,15 @@ def test_dto_includes_coordinates():
         "timezone": "America/Monterrey",
         "latitude": 25.6866,
         "longitude": -100.3161,
+        "direction": None,
     }
 
 
 def test_dto_coordinates_are_null_when_unset():
     dto = _subsidiary_to_dict(Subsidiary(1, "Norte", "America/Mexico_City"))
     assert dto["latitude"] is None and dto["longitude"] is None
+
+
+def test_dto_includes_direction():
+    site = Subsidiary(1, "Norte", "America/Monterrey", direction="Av. Constitucion 100")
+    assert _subsidiary_to_dict(site)["direction"] == "Av. Constitucion 100"

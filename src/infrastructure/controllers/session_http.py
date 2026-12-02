@@ -28,6 +28,7 @@ def _subsidiary_body(site: Subsidiary | None) -> dict[str, Any] | None:
         "timezone": site.timezone,
         "latitude": site.latitude,
         "longitude": site.longitude,
+        "direction": site.direction,
     }
 
 

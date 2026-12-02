@@ -16,7 +16,7 @@ class PostgresSubsidiaryRepository(SubsidiaryRepository):
     def find_by_id(self, subsidiary_id: int) -> Subsidiary | None:
         with self._pool.connection() as conn:
             row = conn.execute(
-                "SELECT uniqueId, name, timezone, latitude, longitude FROM Subsidiary WHERE uniqueId = %s",
+                "SELECT uniqueId, name, timezone, latitude, longitude, direction FROM Subsidiary WHERE uniqueId = %s",
                 (subsidiary_id,),
             ).fetchone()
         return None if row is None else _to_subsidiary(row)
@@ -25,7 +25,7 @@ class PostgresSubsidiaryRepository(SubsidiaryRepository):
         with self._pool.connection() as conn:
             rows = conn.execute(
                 """
-                SELECT uniqueId, name, timezone, latitude, longitude FROM Subsidiary
+                SELECT uniqueId, name, timezone, latitude, longitude, direction FROM Subsidiary
                 WHERE uniqueId > 0 AND (%s::int IS NULL OR uniqueId = %s::int)
                 ORDER BY uniqueId
                 """,
@@ -89,7 +89,12 @@ class PostgresSubsidiaryRepository(SubsidiaryRepository):
 
 def _to_subsidiary(row: tuple) -> Subsidiary:
     return Subsidiary(
-        id=row[0], name=row[1], timezone=row[2], latitude=row[3], longitude=row[4]
+        id=row[0],
+        name=row[1],
+        timezone=row[2],
+        latitude=row[3],
+        longitude=row[4],
+        direction=row[5],
     )
 def _to_room(row: tuple) -> Room:
     return Room(id=row[0], subsidiary_id=row[1], name=row[2], required_personal=row[3])
