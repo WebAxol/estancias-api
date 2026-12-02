@@ -122,7 +122,7 @@ Request body:
 | `password` | string | yes      | Not empty.                 |
 
 Responses:
-- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string, "profile": object }`. `profile` has `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `room_id` and `permissions`.
+- 200 `data`: `{ "access_token": string, "token_type": "bearer", "expires_at": string, "profile": object }`. `profile` has `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `subsidiary`, `room_id` and `permissions`.
 - 400 `INVALID_REQUEST`: malformed body or invalid field.
 - 401 `UNAUTHENTICATED`: unknown email, wrong password or terminated employee (same message for all).
 - 429 `TOO_MANY_ATTEMPTS`: 5 failed attempts for the email within 15 minutes.
@@ -131,7 +131,8 @@ Responses:
 `GET /session`. Requires authentication (`x-permission: auth`). No body. Returns the caller's profile, the same object as `profile` in the login response.
 
 Responses:
-- 200 `data`: `profile` object with `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `room_id` and `permissions`.
+- 200 `data`: `profile` object with `employee_id`, `name`, `email`, `role_id`, `role_name`, `subsidiary_id`, `subsidiary`, `room_id` and `permissions`.
+`subsidiary` is the caller's full site (`id`, `name`, `timezone`, `latitude`, `longitude`), or `null` for a Director. Login returns the same object inside `profile`.
 - 401 `UNAUTHENTICATED`: missing, invalid, expired or revoked token, terminated employee, or a role, site or room change after the token was issued.
 
 ### DELETE - Logout

@@ -12,6 +12,7 @@ from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.login_attempt_repository import LoginAttemptRepository
 from src.domain.ports.password_hasher import PasswordHasher
 from src.domain.ports.role_repository import RoleRepository
+from src.domain.ports.subsidiary_repository import SubsidiaryRepository
 from src.domain.ports.token_issuer import TokenIssuer
 @dataclass(frozen=True)
 class LoginResult:
@@ -26,6 +27,7 @@ class LoginUseCase:
         hasher: PasswordHasher,
         tokens: TokenIssuer,
         clock: Clock,
+        subsidiaries: SubsidiaryRepository,
         max_failures: int = 5,
         lock_minutes: int = 15,
     ) -> None:
@@ -35,6 +37,7 @@ class LoginUseCase:
         self._hasher = hasher
         self._tokens = tokens
         self._clock = clock
+        self._subsidiaries = subsidiaries
         self._max_failures = max_failures
         self._lock = timedelta(minutes=lock_minutes)
         # Verified when the email is unknown so the response time does not
@@ -79,6 +82,11 @@ class LoginUseCase:
                 permissions=permissions,
             )
         )
+        site = (
+            self._subsidiaries.find_by_id(subsidiary_id)
+            if subsidiary_id is not None and subsidiary_id > 0
+            else None
+        )
         profile = Profile(
             employee_id=employee.id,
             name=employee.name,
@@ -87,8 +95,8 @@ class LoginUseCase:
             role_name=role.name,
             role_alias=None,
             subsidiary_id=subsidiary_id,
-            subsidiary_name=None,
             room_id=state.room_id,
             permissions=permissions,
+            subsidiary=site,
         )
         return LoginResult(issued=issued, profile=profile)
