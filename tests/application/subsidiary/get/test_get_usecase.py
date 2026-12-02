@@ -2,7 +2,6 @@ import pytest
 from src.application.errors import InvalidCommandError, SubsidiaryNotFoundError
 from src.application.subsidiary.get.get_command import GetSubsidiaryCommand
 from src.application.subsidiary.get.get_usecase import GetSubsidiaryUseCase
-from src.domain.errors import AccessDeniedError
 from src.domain.models.role_name import RoleName
 from tests.fakes import FakeSubsidiaryRepository, make_principal
 
@@ -41,9 +40,8 @@ def test_site_zero_is_not_found():
         run(make_principal(RoleName.MANAGER, subsidiary_id=0), repo)
 
 
-def test_employee_role_is_denied():
-    with pytest.raises(AccessDeniedError):
-        run(make_principal(RoleName.EMPLOYEE))
+def test_employee_role_gets_own_site():
+    assert run(make_principal(RoleName.EMPLOYEE)).id == 1
 
 
 def test_command_requires_principal():
