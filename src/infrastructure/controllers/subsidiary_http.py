@@ -2,6 +2,8 @@ from typing import Any
 
 from fastapi.responses import JSONResponse
 
+from src.application.subsidiary.get.get_command import GetSubsidiaryCommand
+from src.application.subsidiary.get.get_usecase import GetSubsidiaryUseCase
 from src.application.subsidiary.list.list_command import ListSubsidiariesCommand
 from src.application.subsidiary.list.list_usecase import ListSubsidiariesUseCase
 from src.application.subsidiary.rooms.create.create_command import CreateRoomCommand
@@ -52,12 +54,14 @@ class SubsidiaryController:
     def __init__(
         self,
         list_subsidiaries: ListSubsidiariesUseCase,
+        get_subsidiary: GetSubsidiaryUseCase,
         list_rooms: ListRoomsUseCase,
         create_room: CreateRoomUseCase,
         update_room: UpdateRoomUseCase,
         authenticator: AuthenticateUseCase,
     ) -> None:
         self._list_subsidiaries = list_subsidiaries
+        self._get_subsidiary = get_subsidiary
         self._list_rooms = list_rooms
         self._create_room = create_room
         self._update_room = update_room
@@ -74,6 +78,12 @@ class SubsidiaryController:
 
         return respond(action)
 
+    def get(self, authorization: str | None) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            site = self._get_subsidiary.execute(GetSubsidiaryCommand(principal))
+            return success("subsidiary retrieved", {"subsidiary": _subsidiary_to_dict(site)})
+        return respond(action)
     def list_rooms(self, authorization: str | None, subsidiary_id: str | None) -> JSONResponse:
         def action() -> JSONResponse:
             principal = authenticate(self._authenticator, authorization)

@@ -13,6 +13,9 @@ def build_subsidiary_router(controller: SubsidiaryController) -> APIRouter:
     def list_subsidiaries(authorization: str | None = Header(None)):
         return controller.list(authorization)
 
+    @router.get("/subsidiary/me", openapi_extra=permission_extra("read.employee.*"))
+    def get_subsidiary(authorization: str | None = Header(None)):
+        return controller.get(authorization)
     @router.get("/room", openapi_extra=permission_extra("read.employee.*"))
     def list_rooms(
         authorization: str | None = Header(None),
