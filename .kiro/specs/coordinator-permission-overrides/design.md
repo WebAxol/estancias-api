@@ -216,7 +216,7 @@ Error responses, added to the existing envelope (`http_common.py` `_ERROR_MAP`),
 |---|---|---|
 | Caller lacks `write.employee_permission`, or holds it but lacks `write.employee.local`/`.global`, or local caller targets another site | 403 | `FORBIDDEN` (`AccessDeniedError`) |
 | Target does not exist or is terminated | 404 | `NOT_FOUND` (`EmployeeNotFoundError`) |
-| Target is not a Coordinator, caller is the target, unknown permission name, permission not in the Coordinator's `Role_Permissions`, or `write.attendance.local` submitted | 400 | `INVALID_REQUEST` (new `InvalidCommandError` subclass, see Error Handling) |
+| Target is not a Coordinator, caller is the target, unknown permission name, permission not in the Coordinator's `Role_Permissions`, or a submitted permission is not Overridable for the Coordinator role (requirement 12; the four Overridable_Coordinator_Permission values are the only ones accepted) | 400 | `INVALID_REQUEST` (new `InvalidCommandError` subclass, see Error Handling) |
 | Malformed body (`denied_permissions` missing or not a list of strings) | 400 | `INVALID_REQUEST` |
 | Token invalid/expired/revoked, or stale after an earlier override | 401 | `UNAUTHENTICATED` |
 
@@ -320,6 +320,370 @@ class EmployeeListResult:
 
 `docs/API.v1.md` gains: the `withPermissions` query parameter and `permissions` field documented under "Employee" → "GET - List" and the "Employee object", and a new "PUT - Override permissions" subsection with the request/response/error table above (requirement 9.5).
 
+## Amendment: Permission catalogue metadata and per-role overridability (Requirements 10-13)
+
+This amendment adds two independent data points to the permission catalogue and replaces the Override_Use_Case's hardcoded `write.attendance.local` exclusion with a data-driven rule. Requirements 1-9 and the design above are otherwise unchanged; Requirement 12 explicitly supersedes Requirement 7 Acceptance Criterion 4 and the old Non_Deniable_Permission term, which the Error Handling and Correctness Properties sections below are updated to reflect.
+
+### Schema: `Permission.title`/`description`, `RolePermission.overridable`
+
+`Permission` gains two non-null `TEXT` columns, `title` and `description` (requirement 10.1). `RolePermission` gains one non-null `BOOLEAN` column, `overridable`, default `false` (requirement 11.1). Per the Glossary, `overridable` is deliberately on `RolePermission`, not `Permission`, because the same permission's deniability can differ by role (requirement 11.2); `title`/`description` are deliberately on `Permission`, because they describe the permission itself regardless of which role holds it (requirement 10.1-10.3, 10.5).
+
+New file `db/migrations/019-permission-metadata.sql`, immediately after `018-employee-permission-overrides.sql` (requirement 13.1). Besides the columns, backfill, and `overridable` flags, this migration also replaces the body of `check_employee_denied_permission()` (the `BEFORE INSERT OR UPDATE` trigger function on `EmployeeDeniedPermission` created in migration `018`) to remove its hardcoded `write.attendance.local` rejection branch — see the `CREATE OR REPLACE FUNCTION` below and the note following it. Without this, Requirement 12.6 (making `write.attendance.local` one of the four Overridable Coordinator permissions) would be satisfied at the application-policy layer but still fail at the database layer: `OverrideDeniedPermissionsUseCase.replace(...)` would reach the `INSERT`, the trigger's old literal check would still fire, and the request would fail with a translated `check_violation` instead of succeeding.
+
+```sql
+BEGIN;
+
+ALTER TABLE Permission
+    ADD COLUMN title TEXT,
+    ADD COLUMN description TEXT;
+
+ALTER TABLE RolePermission
+    ADD COLUMN overridable BOOLEAN NOT NULL DEFAULT false;
+
+-- Backfill title/description for every existing permission (requirement 10.4).
+-- Spanish copy, one UPDATE per name so a typo in a name is a silent no-op
+-- rather than a wrong row; requirement 13.6 (fail on a mismatched name) is
+-- handled separately for the four overridable rows below, where a silent
+-- no-op is not acceptable.
+UPDATE Permission SET
+    title = 'Registrar asistencia local',
+    description = 'Registrar la asistencia en la estancia del usuario: entrada/salida individual y pase de asistencia para toda la estancia o un subconjunto de empleados.'
+WHERE name = 'write.attendance.local';
+
+UPDATE Permission SET
+    title = 'Consultar asistencia local',
+    description = 'Consultar la asistencia y cobertura de la estancia del usuario.'
+WHERE name = 'read.attendance.local';
+
+UPDATE Permission SET
+    title = 'Consultar asistencia global',
+    description = 'Consultar la asistencia y cobertura de todas las estancias.'
+WHERE name = 'read.attendance.global';
+
+UPDATE Permission SET
+    title = 'Registrar personal local',
+    description = 'Dar de alta y modificar al personal de la estancia del usuario.'
+WHERE name = 'write.employee.local';
+
+UPDATE Permission SET
+    title = 'Registrar personal global',
+    description = 'Dar de alta personal en cualquier estancia, asignándolo a la estancia indicada.'
+WHERE name = 'write.employee.global';
+
+UPDATE Permission SET
+    title = 'Consultar personal local',
+    description = 'Consultar el personal y sus cambios (altas, bajas) de la estancia del usuario.'
+WHERE name = 'read.employee.local';
+
+UPDATE Permission SET
+    title = 'Consultar personal global',
+    description = 'Consultar el personal y sus cambios de todas las estancias.'
+WHERE name = 'read.employee.global';
+
+UPDATE Permission SET
+    title = 'Registrar incidentes local',
+    description = 'Registrar incidentes en la estancia del usuario.'
+WHERE name = 'write.incident.local';
+
+UPDATE Permission SET
+    title = 'Consultar incidentes local',
+    description = 'Consultar los incidentes de la estancia del usuario.'
+WHERE name = 'read.incident.local';
+
+UPDATE Permission SET
+    title = 'Consultar incidentes global',
+    description = 'Consultar los incidentes de todas las estancias.'
+WHERE name = 'read.incident.global';
+
+UPDATE Permission SET
+    title = 'Crear cursos local',
+    description = 'Crear cursos de capacitación en la estancia del usuario.'
+WHERE name = 'write.capacitation.local';
+
+UPDATE Permission SET
+    title = 'Crear cursos global',
+    description = 'Crear cursos de capacitación en cualquier estancia.'
+WHERE name = 'write.capacitation.global';
+
+UPDATE Permission SET
+    title = 'Consultar cursos local',
+    description = 'Consultar los cursos de capacitación de la estancia del usuario.'
+WHERE name = 'read.capacitation.local';
+
+UPDATE Permission SET
+    title = 'Consultar cursos global',
+    description = 'Consultar los cursos de capacitación de todas las estancias.'
+WHERE name = 'read.capacitation.global';
+
+UPDATE Permission SET
+    title = 'Asignar cursos local',
+    description = 'Asignar un curso de capacitación a empleados de la estancia del usuario.'
+WHERE name = 'write.employee_capacitation.local';
+
+UPDATE Permission SET
+    title = 'Consultar progreso de cursos local',
+    description = 'Consultar las asignaciones de cursos y el avance de los empleados de la estancia del usuario.'
+WHERE name = 'read.employee_capacitation.local';
+
+UPDATE Permission SET
+    title = 'Consultar progreso de cursos global',
+    description = 'Consultar las asignaciones de cursos y el avance de los empleados de todas las estancias.'
+WHERE name = 'read.employee_capacitation.global';
+
+UPDATE Permission SET
+    title = 'Registrar alias de rol local',
+    description = 'Registrar un alias de presentación para un rol en la estancia del usuario.'
+WHERE name = 'write.role_alias.local';
+
+UPDATE Permission SET
+    title = 'Consultar reportes local',
+    description = 'Consultar los reportes de asistencia, ausencias, incidentes, altas y bajas, y rotación de la estancia del usuario, y exportarlos como CSV.'
+WHERE name = 'read.report.local';
+
+UPDATE Permission SET
+    title = 'Consultar reportes global',
+    description = 'Consultar los mismos reportes para todas las estancias.'
+WHERE name = 'read.report.global';
+
+UPDATE Permission SET
+    title = 'Consultar resumen de coordinadores local',
+    description = 'Consultar el resumen de coordinadores, sus salones e incidentes de la estancia del usuario.'
+WHERE name = 'read.coordinator.local';
+
+UPDATE Permission SET
+    title = 'Consultar resumen de coordinadores global',
+    description = 'Consultar el mismo resumen para todas las estancias.'
+WHERE name = 'read.coordinator.global';
+
+UPDATE Permission SET
+    title = 'Consultar solicitudes ARCO',
+    description = 'Consultar las solicitudes de Acceso, Rectificación, Cancelación y Oposición de datos personales.'
+WHERE name = 'read.arco_request.global';
+
+UPDATE Permission SET
+    title = 'Resolver solicitudes ARCO',
+    description = 'Registrar la resolución de una solicitud de Acceso, Rectificación, Cancelación u Oposición de datos personales.'
+WHERE name = 'write.arco_request.global';
+
+UPDATE Permission SET
+    title = 'Consultar permisos de empleado',
+    description = 'Consultar los permisos individuales anulados de un coordinador. No tiene alcance propio; el alcance lo determina read.employee.local o read.employee.global.'
+WHERE name = 'read.employee_permission';
+
+UPDATE Permission SET
+    title = 'Modificar permisos de empleado',
+    description = 'Reemplazar el conjunto de permisos individuales anulados de un coordinador. No tiene alcance propio; el alcance lo determina write.employee.local o write.employee.global.'
+WHERE name = 'write.employee_permission';
+
+-- requirement 13.3: fail the migration instead of leaving a null row if the
+-- catalogue ever gains a permission not covered by one of the UPDATEs above.
+DO $$
+DECLARE
+    missing_count INT;
+BEGIN
+    SELECT count(*) INTO missing_count FROM Permission WHERE title IS NULL OR description IS NULL;
+    IF missing_count > 0 THEN
+        RAISE EXCEPTION 'migration 019: % Permission row(s) left without title/description', missing_count;
+    END IF;
+END $$;
+
+ALTER TABLE Permission
+    ALTER COLUMN title SET NOT NULL,
+    ALTER COLUMN description SET NOT NULL;
+
+-- Backfill overridable=false everywhere (requirement 11.3, 13.3), then flip
+-- exactly the four Coordinator rows (requirement 11.3, 11.4, 13.4).
+UPDATE RolePermission SET overridable = false;
+
+DO $$
+DECLARE
+    updated_count INT;
+BEGIN
+    UPDATE RolePermission rp
+    SET overridable = true
+    FROM Role r, Permission p
+    WHERE rp.role_id = r.id
+      AND rp.permission_id = p.uniqueId
+      AND r.name = 'Coordinator'
+      AND p.name IN (
+          'read.attendance.local', 'write.attendance.local',
+          'write.incident.local', 'write.capacitation.local'
+      );
+    -- requirement 13.6: fail instead of silently matching fewer than four
+    -- rows, so a Permission.name/Role.name mismatch is caught at migration
+    -- time, not at override time.
+    GET DIAGNOSTICS updated_count = ROW_COUNT;
+    IF updated_count <> 4 THEN
+        RAISE EXCEPTION 'migration 019: expected 4 overridable Coordinator rows, matched %', updated_count;
+    END IF;
+END $$;
+
+-- Requirement 12.6 makes write.attendance.local one of the four Overridable
+-- Coordinator permissions above, so the defensive literal check this trigger
+-- used to carry (migration 018) is now stale: it would unconditionally reject
+-- the exact write that Requirement 12 requires to succeed, regardless of what
+-- the application layer's OverrideDeniedPermissionsUseCase decides. This
+-- CREATE OR REPLACE drops only that one IF branch; the employee-is-Coordinator
+-- check (requirement 1.3) and the RolePermission-membership check (requirement
+-- 1.4) are copied over unchanged from migration 018, since the `overridable`
+-- column does not change which permissions are *in* the Coordinator role's
+-- RolePermission set, only which of those rows a Deny_Override is further
+-- allowed to target. Deniability now lives entirely in the application-layer
+-- check added by Requirement 12 (`permissions_not_overridable`, consulted
+-- before the write); the trigger no longer duplicates it.
+CREATE OR REPLACE FUNCTION check_employee_denied_permission() RETURNS TRIGGER AS $$
+DECLARE
+    emp_role_id    INT;
+    coordinator_id INT := (SELECT id FROM Role WHERE name = 'Coordinator');
+BEGIN
+    SELECT roleId INTO emp_role_id FROM Employee WHERE id = NEW.employee_id;
+
+    IF emp_role_id IS DISTINCT FROM coordinator_id THEN
+        RAISE EXCEPTION 'employee % is not a Coordinator', NEW.employee_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM RolePermission rp
+        WHERE rp.role_id = coordinator_id AND rp.permission_id = NEW.permission_id
+    ) THEN
+        RAISE EXCEPTION 'permission % is not in the Coordinator role permissions', NEW.permission_id
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+COMMIT;
+```
+
+This follows the same "expected N rows affected, else abort" idiom already used by this migration series for exact-count guarantees (e.g. `010-role-alias.sql`'s seed checks). If `Permission.name` or the Coordinator `Role.name` ever drifts from what the migration expects, `updated_count` is less than 4, the `RAISE EXCEPTION` aborts the `DO` block, and the whole transaction — columns, title/description backfill, and overridable flags — rolls back together (requirement 13.5), satisfying requirement 13.4 and 13.6.
+
+`CREATE OR REPLACE FUNCTION` on an existing trigger function does not require re-creating the trigger itself (`trg_employee_denied_permission_check`, from migration `018`) — Postgres re-resolves the function body the trigger points to, so no `DROP TRIGGER`/`CREATE TRIGGER` pair is needed in migration `019`. The `perm_name` variable and the `SELECT name INTO perm_name FROM Permission ...` lookup from migration `018`'s version are removed along with the branch that used them, since nothing else in the function needs the permission's name once the literal comparison is gone.
+
+Requirement 10.5 (title/description independent of overridable) and 11.7 hold by construction: the title/description `UPDATE`s key only on `Permission.name` and never touch `RolePermission`, and the `overridable` backfill keys only on `(Role.name, Permission.name)` and never touches `title`/`description`.
+
+### Port change: `RoleRepository.overridable_permissions_for`
+
+`RoleRepository.permissions_for` keeps its exact current signature and behavior (`frozenset[str]` of permission names, no overridable information) — `ListEmployeesUseCase`, `LoginUseCase`, and `access_policy` call only this method today and need no change (requirement 12 does not touch them). A second abstract method is added to the same port, following its existing one-method-per-query convention:
+
+```python
+class RoleRepository(ABC):
+    @abstractmethod
+    def find_by_id(self, role_id: int) -> Role | None: ...
+
+    @abstractmethod
+    def permissions_for(self, role_id: int) -> frozenset[str]:
+        """Return the permission names of the role, or an empty set when it has none."""
+
+    @abstractmethod
+    def overridable_permissions_for(self, role_id: int) -> frozenset[str]:
+        """Return the permission names of the role whose RolePermission row has
+        overridable = true. Always a subset of permissions_for(role_id). Empty
+        set for a role with no overridable permissions (requirement 11.5)."""
+```
+
+A new method, rather than changing `permissions_for`'s return shape (e.g. to `dict[str, bool]`), is the simplest change that satisfies requirement 11.5 ("expose... the Overridable flag... through a port associated with the RoleRepository") while keeping its blast radius to exactly the one caller that needs it (`OverrideDeniedPermissionsUseCase`): changing `permissions_for`'s return type would force every existing caller (`ListEmployeesUseCase`'s Permission_Map builder, `LoginUseCase`'s `role_permissions - denied`, every `FakeRoleRepository`-based test) to change for a fact only the override path needs.
+
+`PostgresRoleRepository.overridable_permissions_for`:
+
+```python
+def overridable_permissions_for(self, role_id: int) -> frozenset[str]:
+    with self._pool.connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT p.name
+            FROM RolePermission rp
+            JOIN Permission p ON p.uniqueId = rp.permission_id
+            WHERE rp.role_id = %s AND rp.overridable
+            """,
+            (role_id,),
+        ).fetchall()
+    return frozenset(row[0] for row in rows)
+```
+
+`FakeRoleRepository.overridable_permissions_for` (`tests/fakes.py`), extending the existing `ROLE_IDS`/`DEFAULT_PERMISSIONS` module-level tables with a third table rather than changing either existing one, so every existing test that builds a `FakeRoleRepository()` with no arguments keeps working unchanged:
+
+```python
+DEFAULT_OVERRIDABLE_PERMISSIONS = {
+    RoleName.COORDINATOR: frozenset({
+        "read.attendance.local", "write.attendance.local",
+        "write.incident.local", "write.capacitation.local",
+    }),
+}
+
+class FakeRoleRepository(RoleRepository):
+    ...
+    def overridable_permissions_for(self, role_id: int) -> frozenset[str]:
+        role = self.find_by_id(role_id)
+        if role is None:
+            return frozenset()
+        return DEFAULT_OVERRIDABLE_PERMISSIONS.get(role.name, frozenset())
+```
+
+### Domain policy: data-driven deniability, replacing the hardcoded check
+
+A new pure function is added to `src/domain/policies/access_policy.py`, next to `require_permission_write`, following the file's convention of composing already-known values rather than performing I/O:
+
+```python
+def permissions_not_overridable(
+    permission_names: frozenset[str], overridable_permissions: frozenset[str]
+) -> frozenset[str]:
+    """Requirement 12.1, 12.3: the subset of permission_names that is not
+    Overridable. Pure set difference — the caller has already fetched
+    overridable_permissions for the target's specific role_id via
+    RoleRepository.overridable_permissions_for(role_id), the same way
+    require_site takes an already-resolved target_subsidiary_id instead of
+    fetching it itself. Empty result means every submitted name is deniable."""
+    return frozenset(permission_names) - overridable_permissions
+```
+
+Requirement 12.3 describes the function as taking "a role id and a set of permission names"; here the role id is consumed one step earlier, when `OverrideDeniedPermissionsUseCase` calls `self._roles.overridable_permissions_for(view.employee.role_id)` — the policy function itself stays role-id-agnostic and side-effect-free, consistent with every other function in `access_policy.py` (none of them take a repository or perform a query; `require_site` takes `target_subsidiary_id`, not a `Repository`, for the same reason).
+
+`OverrideDeniedPermissionsUseCase.execute` step 5 (requirement 12.5: after confirming membership in `Role_Permissions`, before replacing the Denied_Set) changes from:
+
+```python
+if Permission.WRITE_ATTENDANCE_LOCAL in submitted:
+    raise PermissionNotDeniableError(
+        f"{Permission.WRITE_ATTENDANCE_LOCAL} is not deniable"
+    )
+```
+
+to:
+
+```python
+overridable = self._roles.overridable_permissions_for(view.employee.role_id)
+not_overridable = sorted(permissions_not_overridable(frozenset(submitted), overridable))
+if not_overridable:
+    raise PermissionNotDeniableError(
+        f"permission(s) not overridable for this role: {', '.join(not_overridable)}"
+    )
+```
+
+This removes the only permission-name literal from the use case (requirement 12.8) and makes the deniable set exactly `overridable_permissions_for(Coordinator role id)` — the four names of requirement 11.3 — rather than "every Role_Permission except `write.attendance.local`" (requirement 12.6). The updated validation order inside `execute` is unchanged in shape, only step 5's last check is replaced:
+
+1. Caller authorization, scope-independent part (6.1, 6.2).
+2. Target existence and active status (6.7, 6.8).
+3. Site match (6.3-6.6, 6.10).
+4. Target role and self-change (7.1, 7.5).
+5. Submitted permission names: unknown-name check (7.2) → Role_Permissions membership check (7.3) → **overridability check (12.1, 12.2, 12.5)**, replacing the old `write.attendance.local` literal check (12.6, 12.8).
+6. Deduplicate (7.9) and replace the Denied_Set.
+
+### Error handling: reusing `PermissionNotDeniableError`
+
+`PermissionNotDeniableError` is reused for the "not overridable" case (requirement 12.7) rather than introducing a new exception type, because it is semantically the same outcome as before — "this permission cannot be put in this Coordinator's Deny_Override" — now driven by the `overridable` column instead of a hardcoded name; the HTTP mapping (400, `INVALID_REQUEST`) and the existing `_ERROR_MAP` row are unchanged, so no new table row is needed. Only the message text changes, from naming `write.attendance.local` specifically to naming whichever submitted permission(s) are not overridable for the Target's role:
+
+> `permission(s) not overridable for this role: <name>[, <name>...]`
+
+A single `PermissionNotDeniableError` type continues to cover both the "outside the Role_Permissions" case (7.3) and the "not overridable" case (12.2) — the two checks raise the same exception type with different messages, consistent with requirement 12.7 ("every rejection for lack of Overridable continues to raise one uniform error type") and requirement 7.6/12's shared "leave everything unchanged" contract. No change to the *application-layer* error mapping (`_ERROR_MAP`, `PermissionNotDeniableError`) is needed for the overridability check itself: it is an application-layer check, not a database trigger (unlike the Coordinator-only/role-baseline-only invariants of migration `018`), because `overridable` is read-only data consulted before the write, not an invariant enforced on every write path.
+
+This amendment does, however, make one mapping in `pg_errors.py`'s `_TRIGGER_MESSAGES` tuple (task 4.2, migration `018`) unreachable: the `("cannot be denied", "This permission cannot be denied.")` entry existed only to translate the `check_violation` raised by `check_employee_denied_permission()`'s old `write.attendance.local` branch, and migration `019`'s `CREATE OR REPLACE FUNCTION` (Schema, above) removes that branch entirely — no code path can raise that `check_violation` message anymore. `translate()` in `pg_errors.py` falls through `_TRIGGER_MESSAGES` as an ordered sequence of fragment checks with no exhaustiveness requirement, so an entry that no longer matches anything is dead but harmless: it costs one tuple entry and one string comparison per `CheckViolation` that reaches that point, and cannot misfire because no trigger emits that fragment anymore. This design leaves the entry in place rather than deleting it, since removing dead-but-harmless code in `pg_errors.py` is out of scope for this amendment and not needed to satisfy any requirement of 10-13; a future cleanup may remove it together with any other stale `_TRIGGER_MESSAGES` entries.
+
+### `Permission.title`/`description` exposure
+
+Neither `title` nor `description` is added to any HTTP response in this amendment. Requirements 10-13 describe them only as catalogue metadata (`RBAC_Document`, requirement 10.6) and do not ask for a new field on the employee list, the login profile, or the override response — `GET /employee`'s `permissions` map, the login token/profile's `permissions` list, and the override endpoint's response (`Design` above, HTTP contract) all continue to key permissions by `name` only. `PermissionMap` (`dict[str, bool]`) is unchanged. If a future spec needs these fields in an API response (e.g. a catalogue endpoint for the mobile app), that is a new requirement, not implied by Requirements 10-13 as written; this design adds no speculative endpoint or DTO field for them.
+
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
@@ -352,9 +716,11 @@ For all pages containing any number of Coordinators (including zero) and any `wi
 
 ### Property 5: Override replacement is a round trip
 
-For all sets of permissions drawn from a Coordinator's `Role_Permissions` minus the Non_Deniable_Permission, submitted as a list that may repeat entries, replacing the Denied_Set with that list and immediately reading it back yields exactly the deduplicated submitted set, including the empty set.
+*Amended by Requirement 12: the deniable universe is no longer "`Role_Permissions` minus the Non_Deniable_Permission" — Requirement 12.6 supersedes that rule and fixes the deniable universe, for the Coordinator role, to exactly the `Overridable_Coordinator_Permission` values. The property below is restated to draw from `overridable_permissions_for(role_id)` so the round-trip claim stays accurate; this is a necessary consequence of 12.6 and should be reflected in tasks.md's mapping for this property.*
 
-**Validates: Requirements 5.2, 5.3, 5.9**
+For all sets of permissions drawn from the Overridable_Coordinator_Permission values returned by `overridable_permissions_for(role_id)` for a Coordinator's role, submitted as a list that may repeat entries, replacing the Denied_Set with that list and immediately reading it back yields exactly the deduplicated submitted set, including the empty set.
+
+**Validates: Requirements 5.2, 5.3, 5.9, 12.4, 12.6**
 
 ### Property 6: Replacing with the current set is a no-op
 
@@ -370,9 +736,11 @@ For all overrides that add at least one permission not previously in the Denied_
 
 ### Property 8: Invalid submissions are rejected and change nothing
 
-For all submissions where at least one of the following holds — an unknown permission name, a permission outside the Coordinator's `Role_Permissions`, the Non_Deniable_Permission, a target that is not a Coordinator, or a caller equal to the target — `OverrideDeniedPermissionsUseCase` raises a validation error naming the offending condition and leaves the target's Denied_Set and `Last_Change_At` unchanged.
+*Amended by Requirement 12: the "Non_Deniable_Permission" condition below is superseded by "not Overridable for the Target's role" — see Property 12 for the data-driven restatement of the old criterion 7.4.*
 
-**Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 9.3**
+For all submissions where at least one of the following holds — an unknown permission name, a permission outside the Coordinator's `Role_Permissions`, a permission that is not Overridable for the Target's role, a target that is not a Coordinator, or a caller equal to the target — `OverrideDeniedPermissionsUseCase` raises a validation error naming the offending condition and leaves the target's Denied_Set and `Last_Change_At` unchanged.
+
+**Validates: Requirements 7.1, 7.2, 7.3, 7.5, 7.6, 12.2**
 
 ### Property 9: Only the earliest failing check is ever reported
 
@@ -392,6 +760,12 @@ For all overrides on a target employee, by any caller, no `EmployeeDeniedPermiss
 
 **Validates: Requirements 8.6, 8.8**
 
+### Property 12: A submitted permission is accepted iff it is Overridable for the Target's role
+
+For all roles, all sets of permission names that are a subset of that role's `Role_Permissions`, and all possible Overridable flags on each of that role's `RolePermission` rows, `permissions_not_overridable(submitted, overridable_permissions_for(role_id))` is empty if and only if every submitted permission's `RolePermission` row for that role has `overridable = true`; whenever it is non-empty, it names exactly the submitted permissions whose row has `overridable = false`, and `OverrideDeniedPermissionsUseCase` rejects the request if and only if this set is non-empty. This holds regardless of which permission names happen to be Overridable, so the rule is correct for any future change to the Overridable flags and not only for the four Coordinator permissions named in Requirement 11.3.
+
+**Validates: Requirements 12.1, 12.2, 12.4, 12.6, 12.8**
+
 ## Error Handling
 
 The feature introduces no new HTTP status codes or envelope shape; it reuses `src/infrastructure/controllers/http_common.py`'s `_ERROR_MAP` and `respond()`/`map_error()` pattern. New `ApplicationError` subclasses are added to `src/application/errors.py`, each mapped in `_ERROR_MAP`:
@@ -400,7 +774,7 @@ The feature introduces no new HTTP status codes or envelope shape; it reuses `sr
 |---|---|---|---|
 | `TargetRoleNotSupportedError(InvalidCommandError)` | 400 | `INVALID_REQUEST` | Target is not a Coordinator (7.1) |
 | `UnknownPermissionError(InvalidCommandError)` | 400 | `INVALID_REQUEST` | Submitted name is not in the permission catalogue (7.2) |
-| `PermissionNotDeniableError(InvalidCommandError)` | 400 | `INVALID_REQUEST` | Submitted permission is outside the Coordinator baseline, or is `write.attendance.local` (7.3, 7.4) |
+| `PermissionNotDeniableError(InvalidCommandError)` | 400 | `INVALID_REQUEST` | Submitted permission is outside the Coordinator baseline (7.3), or is not Overridable for the Coordinator role (12.1, 12.2 — supersedes the old "is `write.attendance.local`" rule of 7.4) |
 | `SelfPermissionChangeError(InvalidCommandError)` | 400 | `INVALID_REQUEST` | Caller id equals target id (7.5) |
 
 All four extend the existing `InvalidCommandError` so they fall through the existing `(InvalidCommandError, 400, "INVALID_REQUEST")` row in `_ERROR_MAP` without a new row, and each carries a message naming the offending field or permission, consistent with `InvalidCommandError`'s existing contract elsewhere in the codebase. `AccessDeniedError` (403) and `EmployeeNotFoundError` (404) are reused unchanged for requirements 6.1-6.2, 6.5, 6.7-6.8 — no new error types needed there, so the uniform "access denied" message (which deliberately reveals nothing about the target, per `access_policy._denied()`) is preserved.
@@ -411,7 +785,7 @@ All four extend the existing `InvalidCommandError` so they fall through the exis
 
 ## Testing Strategy
 
-**Property tests** (Hypothesis, already a dependency — `requirements.txt:10`, `hypothesis==6.152.9`) implement the eleven Correctness Properties above as pure, mock/fake-backed tests, following the existing style in `tests/domain/policies/test_access_policy_properties.py` (principal builders from `tests/fakes.py`, `@given` with `st.sets`/`st.sampled_from`/`st.integers`, no real database). Each new in-memory fake needed for these tests (`FakeDeniedPermissionRepository`, recording calls and backing store) is added to `tests/fakes.py` next to `FakeRoleRepository`/`FakeManagerQuery`, following their existing call-recording convention. Each test:
+**Property tests** (Hypothesis, already a dependency — `requirements.txt:10`, `hypothesis==6.152.9`) implement the twelve Correctness Properties above as pure, mock/fake-backed tests, following the existing style in `tests/domain/policies/test_access_policy_properties.py` (principal builders from `tests/fakes.py`, `@given` with `st.sets`/`st.sampled_from`/`st.integers`, no real database). Each new in-memory fake needed for these tests (`FakeDeniedPermissionRepository`, recording calls and backing store) is added to `tests/fakes.py` next to `FakeRoleRepository`/`FakeManagerQuery`, following their existing call-recording convention. Each test:
 - runs a minimum of 100 iterations (Hypothesis default `max_examples=100` or an explicit `@settings(max_examples=100)`),
 - is tagged in a docstring with **Feature: coordinator-permission-overrides, Property N: \<property text\>**, matching the `"""**Validates: Requirements ...**"""` convention already used in `test_access_policy_properties.py`.
 
@@ -422,6 +796,7 @@ Suggested placement, mirroring the existing test tree:
 - Properties 5, 6, 7, 8, 9 → `tests/application/employee/permission/override/test_override_properties.py`.
 - Property 10 → `tests/application/session/authenticate/test_invalidation_properties.py`.
 - Property 11 → folded into the override property test file (asserts on the fake repository's full call log, not just the target's final state).
+- Property 12 → `tests/domain/policies/test_access_policy_properties.py` for the pure `permissions_not_overridable` function (any role's `Role_Permissions` as the universe, any subset as `overridable_permissions`, any subset of `Role_Permissions` as the submission — Hypothesis `st.sets` over a small alphabet of permission-name strings, no Postgres), plus one assertion in the override property test file that `OverrideDeniedPermissionsUseCase` rejects if and only if `permissions_not_overridable(...)` is non-empty, using `FakeRoleRepository.overridable_permissions_for`.
 
 **Unit (example-based) tests** cover scenarios that are single fixed scenarios rather than wide input spaces, following the existing style in `tests/application/employee/terminate` and `tests/application/employee/update`:
 - 3.6: `denied_permissions.denied_for` raising during login does not fall back to `role_permissions` and does not call `tokens.issue`.
@@ -429,6 +804,7 @@ Suggested placement, mirroring the existing test tree:
 - 7.1: parametrized over the three non-Coordinator roles (Employee, Manager, Director) as target.
 - 4.1, 4.15, 4.16: controller/route tests for the `withPermissions` query parameter (absent, `"true"`, `"false"`, an invalid string) mirroring `tests/infrastructure/http/test_http_common.py`'s style.
 - 2.1-2.5, 2.7-2.9: a seed/data test asserting the migration inserts exactly the two new permissions and assigns them to exactly Manager and Director (reading `RolePermission` through a test connection, or a lightweight assertion against the migration SQL content, consistent with how this repository already has no migration-level tests in `api/` — see note below), plus a documentation presence check if the project has one (none currently exists; this design does not add one).
+- 12.7: one unit test asserting the "outside Role_Permissions" case (7.3) and the "not Overridable" case (12.2) both raise `PermissionNotDeniableError`, with different messages.
 
 **Integration tests** (this repository's `api/` CI explicitly has none against a real database — `.github/workflows/ci.yml`: *"This repository has no tests that need a database or another service. Those live in estancias-integration."* — so these are scoped to that sibling test suite, not `api/tests/`):
 - 1.2-1.5: inserting a duplicate pair, a non-Coordinator employee, a permission outside the role's baseline, and a dangling foreign key, each rejected by the migration's constraints/trigger.
@@ -436,5 +812,8 @@ Suggested placement, mirroring the existing test tree:
 - 5.7, 5.8, 8.1, 8.2: a forced mid-transaction failure during `replace()` leaves both the Denied_Set and `EmployeeChange` unchanged; a successful replace writes both in one transaction.
 - 5.10: two concurrent override requests for the same target serialize, and the stored Denied_Set equals exactly one of the two submitted sets.
 - 8.7: an end-to-end login → override → re-login → authenticate flow, confirming the new token is accepted and carries the new Effective_Permissions.
+- 10.4, 13.3: after running migration `019` against a freshly migrated database, every `Permission` row has non-null `title` and `description`, and every `RolePermission` row has a non-null `overridable`.
+- 11.3, 13.4: after migration `019`, `overridable = true` holds for exactly the four `(Coordinator, read.attendance.local|write.attendance.local|write.incident.local|write.capacitation.local)` rows and for no other row.
+- 13.6: running migration `019` against a database whose `Permission` table is missing one of the four named permissions aborts the migration (transaction rolled back, no column added) rather than completing with fewer than four overridable rows.
 
-**Dual coverage rationale**: the eleven properties exercise the universal rules (gating, computation, ordering, round-trips) across generated inputs; the unit and integration tests pin down the specific scenarios — DB constraints, transactions, concurrency, and wiring — that are either not pure functions or too costly to repeat 100+ times, per the PBT applicability guidance in this workflow.
+**Dual coverage rationale**: the twelve properties exercise the universal rules (gating, computation, ordering, round-trips) across generated inputs; the unit and integration tests pin down the specific scenarios — DB constraints, transactions, concurrency, and wiring — that are either not pure functions or too costly to repeat 100+ times, per the PBT applicability guidance in this workflow.

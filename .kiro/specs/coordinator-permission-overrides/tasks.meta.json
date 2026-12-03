@@ -756,6 +756,37 @@
         "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
         "timestamp": 1796337120225
       }
+    ],
+    "17.1 Create `db/migrations/019-permission-metadata.sql`": [
+      {
+        "executionId": "b22310c6-31c8-411f-b813-44752cd3dfe9",
+        "chatSessionId": "sess_8432b256-41a1-4dbd-9da5-9b927f371486",
+        "timestamp": 1796340422023
+      },
+      {
+        "executionId": "b22310c6-31c8-411f-b813-44752cd3dfe9",
+        "chatSessionId": "sess_8432b256-41a1-4dbd-9da5-9b927f371486",
+        "timestamp": 1796340522704
+      }
+    ],
+    "17.2 In the same migration file, `CREATE OR REPLACE FUNCTION check_employee_denied_permission()` to drop the hardcoded `write.attendance.local` rejection branch from the trigger body (migration 018's version), keeping only the Coordinator-role check (employee's current role is Coordinator) and the RolePermission-membership check (permission is in the Coordinator role's `RolePermission` set); do not `DROP`/`CREATE` the trigger itself, since `CREATE OR REPLACE FUNCTION` re-resolves the function body the existing trigger points to": [
+      {
+        "executionId": "b22310c6-31c8-411f-b813-44752cd3dfe9",
+        "chatSessionId": "sess_8432b256-41a1-4dbd-9da5-9b927f371486",
+        "timestamp": 1796340528321
+      },
+      {
+        "executionId": "b22310c6-31c8-411f-b813-44752cd3dfe9",
+        "chatSessionId": "sess_8432b256-41a1-4dbd-9da5-9b927f371486",
+        "timestamp": 1796340576503
+      }
+    ],
+    "17. Write migration 019: permission catalogue metadata and per-role overridability": [
+      {
+        "executionId": "b22310c6-31c8-411f-b813-44752cd3dfe9",
+        "chatSessionId": "sess_8432b256-41a1-4dbd-9da5-9b927f371486",
+        "timestamp": 1796340576577
+      }
     ]
   }
 }
