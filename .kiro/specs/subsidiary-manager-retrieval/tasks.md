@@ -74,7 +74,7 @@ Paths under `src/`, `tests/` and `docs/` are relative to the `api/` repository. 
 - [ ] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [~] 5. Serialize, wire and document
+- [x] 5. Serialize, wire and document
   - [x] 5.1 Update controller serialization
     - In `src/infrastructure/controllers/subsidiary_http.py`, add `_manager_to_dict` and include `"manager"` in `_subsidiary_to_dict`
     - Leave `list()` and `get()` unchanged, since both use `_subsidiary_to_dict`
@@ -90,17 +90,17 @@ Paths under `src/`, `tests/` and `docs/` are relative to the `api/` repository. 
     - Note the field applies to both `GET /subsidiary` and `GET /subsidiary/me`
     - _Requirements: 4.4_
 
-  - [ ] 5.4 Write unit tests for controller serialization
+  - [x] 5.4 Write unit tests for controller serialization
     - Extend `tests/infrastructure/http/test_subsidiary_dto.py`: `manager` present as an object with `id`, `name`, `email`, and as `null`, in both the list and the get response
     - _Requirements: 4.1, 4.2, 4.3_
 
-  - [ ] 5.5 Write property test for manager serialization
+  - [x] 5.5 Write property test for manager serialization
     - **Property 3: Manager serialization round-trips the summary fields**
     - Generate `Subsidiary` values with `manager=None` or a `ManagerSummary`; assert the dict output
     - Tag with `Feature: subsidiary-manager-retrieval, Property 3`; at least 100 iterations
     - **Validates: Requirements 4.1, 4.2**
 
-  - [ ] 5.6 Write property test for preserved subsidiary fields
+  - [x] 5.6 Write property test for preserved subsidiary fields
     - **Property 4: Existing subsidiary fields are preserved**
     - Assert `id`, `name`, `timezone`, `latitude`, `longitude` and `direction` in the output equal the input, for any `manager` value
     - Tag with `Feature: subsidiary-manager-retrieval, Property 4`; at least 100 iterations

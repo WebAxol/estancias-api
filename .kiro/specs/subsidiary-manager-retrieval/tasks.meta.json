@@ -127,6 +127,49 @@
         "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
         "timestamp": 1796273001115
       }
+    ],
+    "5.4 Write unit tests for controller serialization": [
+      {
+        "executionId": "d2db8871-3356-458e-82ea-e707a96fbb4d",
+        "chatSessionId": "sess_9879c9a5-07c8-4e23-b39f-99a020747c08",
+        "timestamp": 1796273085156
+      },
+      {
+        "executionId": "d2db8871-3356-458e-82ea-e707a96fbb4d",
+        "chatSessionId": "sess_9879c9a5-07c8-4e23-b39f-99a020747c08",
+        "timestamp": 1796273229218
+      }
+    ],
+    "5.5 Write property test for manager serialization": [
+      {
+        "executionId": "618b2139-8f23-46fe-982c-618e90d0992d",
+        "chatSessionId": "sess_d7fa3197-4591-4f15-a3c9-c513e62a6fa1",
+        "timestamp": 1796273234794
+      },
+      {
+        "executionId": "618b2139-8f23-46fe-982c-618e90d0992d",
+        "chatSessionId": "sess_d7fa3197-4591-4f15-a3c9-c513e62a6fa1",
+        "timestamp": 1796273457722
+      }
+    ],
+    "5.6 Write property test for preserved subsidiary fields": [
+      {
+        "executionId": "8b00a3f3-04d6-457d-b190-f72903a9fb9a",
+        "chatSessionId": "sess_e3fd86b8-b504-40c5-a259-cbd317092fa9",
+        "timestamp": 1796273464695
+      },
+      {
+        "executionId": "8b00a3f3-04d6-457d-b190-f72903a9fb9a",
+        "chatSessionId": "sess_e3fd86b8-b504-40c5-a259-cbd317092fa9",
+        "timestamp": 1796273745924
+      }
+    ],
+    "5. Serialize, wire and document": [
+      {
+        "executionId": "8b00a3f3-04d6-457d-b190-f72903a9fb9a",
+        "chatSessionId": "sess_e3fd86b8-b504-40c5-a259-cbd317092fa9",
+        "timestamp": 1796273745970
+      }
     ]
   }
 }
