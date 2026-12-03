@@ -2,16 +2,19 @@ from dataclasses import dataclass
 from datetime import date
 
 from src.domain.models.access import Scope
+from src.domain.models.employee_view import EmployeeView
 from src.domain.models.incident import Incident
 
 
 @dataclass(frozen=True)
 class IncidentView:
-    """Read model of one incident row: the incident plus the names the list shows."""
+    """Read model of one incident row: the incident, the names the list shows and
+    the employees involved, in the order of `incident.employee_ids`."""
 
     incident: Incident
     incident_type_name: str
     registered_by_name: str
+    employees: tuple[EmployeeView, ...] = ()
 
 
 @dataclass(frozen=True)
