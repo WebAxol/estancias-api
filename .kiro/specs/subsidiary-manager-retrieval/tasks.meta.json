@@ -1,0 +1,175 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Add domain model and port": [
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272578201
+      },
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272608874
+      }
+    ],
+    "1.1 Create `ManagerSummary` and add `Subsidiary.manager`": [
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272579885
+      },
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272593673
+      }
+    ],
+    "1.2 Create `ManagerQueryPort`": [
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272595713
+      },
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272608833
+      }
+    ],
+    "2.1 Create `PostgresManagerQuery`": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272677153
+      },
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272692985
+      }
+    ],
+    "2.2 Write integration test for `PostgresManagerQuery`": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272693543
+      },
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272734155
+      }
+    ],
+    "2.3 Write property test for the manager selection rule": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272734872
+      },
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272792737
+      }
+    ],
+    "2. Implement the Postgres adapter": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272792792
+      }
+    ],
+    "3. Change the use cases": [
+      {
+        "executionId": "4d0ff5de-5843-4074-8d67-d15ee1691d75",
+        "chatSessionId": "sess_0c1b1958-304d-41eb-a2c3-bd3d73be4cf6",
+        "timestamp": 1796272831244
+      },
+      {
+        "executionId": "4d0ff5de-5843-4074-8d67-d15ee1691d75",
+        "chatSessionId": "sess_0c1b1958-304d-41eb-a2c3-bd3d73be4cf6",
+        "timestamp": 1796272895069
+      }
+    ],
+    "5.1 Update controller serialization": [
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272967414
+      },
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272999790
+      }
+    ],
+    "5.2 Wire the adapter in `src/main.py`": [
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272967469
+      },
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796273000565
+      }
+    ],
+    "5.3 Update `docs/API.v1.md`": [
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272967893
+      },
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796273001115
+      }
+    ],
+    "5.4 Write unit tests for controller serialization": [
+      {
+        "executionId": "d2db8871-3356-458e-82ea-e707a96fbb4d",
+        "chatSessionId": "sess_9879c9a5-07c8-4e23-b39f-99a020747c08",
+        "timestamp": 1796273085156
+      },
+      {
+        "executionId": "d2db8871-3356-458e-82ea-e707a96fbb4d",
+        "chatSessionId": "sess_9879c9a5-07c8-4e23-b39f-99a020747c08",
+        "timestamp": 1796273229218
+      }
+    ],
+    "5.5 Write property test for manager serialization": [
+      {
+        "executionId": "618b2139-8f23-46fe-982c-618e90d0992d",
+        "chatSessionId": "sess_d7fa3197-4591-4f15-a3c9-c513e62a6fa1",
+        "timestamp": 1796273234794
+      },
+      {
+        "executionId": "618b2139-8f23-46fe-982c-618e90d0992d",
+        "chatSessionId": "sess_d7fa3197-4591-4f15-a3c9-c513e62a6fa1",
+        "timestamp": 1796273457722
+      }
+    ],
+    "5.6 Write property test for preserved subsidiary fields": [
+      {
+        "executionId": "8b00a3f3-04d6-457d-b190-f72903a9fb9a",
+        "chatSessionId": "sess_e3fd86b8-b504-40c5-a259-cbd317092fa9",
+        "timestamp": 1796273464695
+      },
+      {
+        "executionId": "8b00a3f3-04d6-457d-b190-f72903a9fb9a",
+        "chatSessionId": "sess_e3fd86b8-b504-40c5-a259-cbd317092fa9",
+        "timestamp": 1796273745924
+      }
+    ],
+    "5. Serialize, wire and document": [
+      {
+        "executionId": "8b00a3f3-04d6-457d-b190-f72903a9fb9a",
+        "chatSessionId": "sess_e3fd86b8-b504-40c5-a259-cbd317092fa9",
+        "timestamp": 1796273745970
+      }
+    ]
+  }
+}

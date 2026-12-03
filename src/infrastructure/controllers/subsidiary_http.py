@@ -13,8 +13,15 @@ from src.application.subsidiary.rooms.list.list_usecase import ListRoomsUseCase
 from src.application.subsidiary.rooms.update.update_command import UpdateRoomCommand
 from src.application.subsidiary.rooms.update.update_usecase import UpdateRoomUseCase
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
+from src.domain.models.manager_summary import ManagerSummary
 from src.domain.models.subsidiary import Room, RoomView, Subsidiary
 from src.infrastructure.controllers.http_common import authenticate, respond, success
+
+
+def _manager_to_dict(manager: ManagerSummary | None) -> dict[str, Any] | None:
+    if manager is None:
+        return None
+    return {"id": manager.id, "name": manager.name, "email": manager.email}
 
 
 def _subsidiary_to_dict(site: Subsidiary) -> dict[str, Any]:
@@ -25,6 +32,7 @@ def _subsidiary_to_dict(site: Subsidiary) -> dict[str, Any]:
         "latitude": site.latitude,
         "longitude": site.longitude,
         "direction": site.direction,
+        "manager": _manager_to_dict(site.manager),
     }
 
 

@@ -5,11 +5,14 @@ from src.application.subsidiary.list.list_command import ListSubsidiariesCommand
 from src.application.subsidiary.list.list_usecase import ListSubsidiariesUseCase
 from src.domain.errors import AccessDeniedError
 from src.domain.models.role_name import RoleName
-from tests.fakes import FakeSubsidiaryRepository, make_principal
+from src.domain.models.manager_summary import ManagerSummary
+from tests.fakes import FakeManagerQuery, FakeSubsidiaryRepository, make_principal
 
 
-def run(role, subsidiaries=None):
-    usecase = ListSubsidiariesUseCase(subsidiaries or FakeSubsidiaryRepository())
+def run(role, subsidiaries=None, managers=None):
+    usecase = ListSubsidiariesUseCase(
+        subsidiaries or FakeSubsidiaryRepository(), managers or FakeManagerQuery()
+    )
     return usecase.execute(ListSubsidiariesCommand(make_principal(role)))
 
 
@@ -31,3 +34,17 @@ def test_employee_role_is_denied():
 def test_command_requires_principal():
     with pytest.raises(InvalidCommandError, match="principal"):
         ListSubsidiariesCommand(principal=None)
+
+
+def test_managers_attached_or_none_with_single_lookup():
+    ana = ManagerSummary(7, "Ana", "ana@example.com")
+    managers = FakeManagerQuery({1: ana})
+    repo = FakeSubsidiaryRepository(subsidiaries=(1, 2))
+    result = run(RoleName.DIRECTOR, repo, managers)
+    assert [s.manager for s in result] == [ana, None]
+    assert managers.calls == 1 and managers.received == [[1, 2]]
+
+
+def test_empty_result_returns_empty_list():
+    repo = FakeSubsidiaryRepository(subsidiaries=())
+    assert run(RoleName.DIRECTOR, repo) == []

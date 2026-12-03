@@ -686,9 +686,11 @@ Columns, in this order:
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json
-{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City", "latitude": 25.6866, "longitude": -100.3161, "direction": "Av. Constitucion 100, Monterrey" }
+{ "id": 1, "name": "Sede Norte", "timezone": "America/Mexico_City", "latitude": 25.6866, "longitude": -100.3161, "direction": "Av. Constitucion 100, Monterrey", "manager": { "id": 7, "name": "Ana Perez", "email": "ana.perez@example.com" } }
 ```
 `latitude` and `longitude` are decimal degrees (WGS 84). Both are `null` when the site has no location. `direction` is the street address as a string, or `null` when not set.
+
+`manager` is `{ "id", "name", "email" }` or `null`. It is the active (not terminated) employee with role Manager in the site; if several qualify, the one with the lowest `id`. It is `null` when no employee qualifies. The field is present in both `GET /subsidiary` and `GET /subsidiary/me`.
 Room:
 ```json
 { "id": 3, "subsidiary_id": 1, "name": "Sala 1", "required_personal": 4, "assigned_count": 2 }
