@@ -8,30 +8,30 @@ Paths under `src/`, `tests/` and `docs/` are relative to the `api/` repository. 
 
 ## Tasks
 
-- [ ] 1. Add domain model and port
-  - [ ] 1.1 Create `ManagerSummary` and add `Subsidiary.manager`
+- [x] 1. Add domain model and port
+  - [x] 1.1 Create `ManagerSummary` and add `Subsidiary.manager`
     - Create `src/domain/models/manager_summary.py` with the frozen dataclass `ManagerSummary(id, name, email)`
     - Add `manager: ManagerSummary | None = None` as the last field of `Subsidiary` in `src/domain/models/subsidiary.py`, keeping all existing fields and their order
     - _Requirements: 1.1, 1.2, 5.1_
 
-  - [ ] 1.2 Create `ManagerQueryPort`
+  - [x] 1.2 Create `ManagerQueryPort`
     - Create `src/domain/ports/manager_query.py` with the abstract `find_managers(subsidiary_ids: list[int]) -> dict[int, ManagerSummary]`
     - Document the selection rule and that missing ids are absent from the result
     - _Requirements: 2.1, 3.4_
 
-- [ ] 2. Implement the Postgres adapter
-  - [ ] 2.1 Create `PostgresManagerQuery`
+- [x] 2. Implement the Postgres adapter
+  - [x] 2.1 Create `PostgresManagerQuery`
     - Create `src/infrastructure/repository/postgres_manager_query.py` using `SELECT DISTINCT ON (e.subsidiary_id)` over `Employee JOIN Role`, filtered by `Role.name = 'Manager'`, `terminated_at IS NULL` and `subsidiary_id = ANY(%s)`, ordered by `subsidiary_id, id`
     - Return `{}` without querying when `subsidiary_ids` is empty
     - Confirm `PostgresSubsidiaryRepository` is not modified and does not join `Employee`
     - _Requirements: 2.2, 2.3, 3.1, 3.2, 3.3, 3.4_
 
-  - [ ]* 2.2 Write integration test for `PostgresManagerQuery`
+  - [x] 2.2 Write integration test for `PostgresManagerQuery`
     - Create `tests/repository/test_postgres_manager_query.py` in the parent integration repository, following `test_postgres_coordinator_query.py` and the `pg_pool` / `clean_tables` fixtures
     - Cover: non-manager roles ignored, terminated manager ignored, lowest id wins among several managers, subsidiary without manager absent from the result, several subsidiaries in one call, empty list returns `{}`
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-  - [ ]* 2.3 Write property test for the manager selection rule
+  - [x] 2.3 Write property test for the manager selection rule
     - **Property 2: Manager selection rule is deterministic**
     - Generate employees varying `id`, role, `terminated_at` and `subsidiary_id`, and compare `find_managers` against an in-memory model of the rule (in the parent repository's `tests/repository/`, using the real database)
     - Tag with `Feature: subsidiary-manager-retrieval, Property 2`; at least 100 iterations

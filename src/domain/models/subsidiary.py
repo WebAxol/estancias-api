@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from src.domain.models.manager_summary import ManagerSummary
+
 
 @dataclass(frozen=True)
 class Subsidiary:
@@ -9,6 +11,7 @@ class Subsidiary:
     latitude: float | None = None  # decimal degrees, WGS 84
     longitude: float | None = None
     direction: str | None = None  # street address
+    manager: ManagerSummary | None = None
 
 
 @dataclass(frozen=True)

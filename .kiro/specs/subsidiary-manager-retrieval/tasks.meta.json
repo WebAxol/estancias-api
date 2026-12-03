@@ -1,0 +1,84 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Add domain model and port": [
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272578201
+      },
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272608874
+      }
+    ],
+    "1.1 Create `ManagerSummary` and add `Subsidiary.manager`": [
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272579885
+      },
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272593673
+      }
+    ],
+    "1.2 Create `ManagerQueryPort`": [
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272595713
+      },
+      {
+        "executionId": "efeab120-cef2-4b85-b495-bc18f8674131",
+        "chatSessionId": "sess_e3d6a6d8-38fb-4b44-96c0-e45055697eb8",
+        "timestamp": 1796272608833
+      }
+    ],
+    "2.1 Create `PostgresManagerQuery`": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272677153
+      },
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272692985
+      }
+    ],
+    "2.2 Write integration test for `PostgresManagerQuery`": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272693543
+      },
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272734155
+      }
+    ],
+    "2.3 Write property test for the manager selection rule": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272734872
+      },
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272792737
+      }
+    ],
+    "2. Implement the Postgres adapter": [
+      {
+        "executionId": "cf02e65f-d5ef-4db2-9299-a82397d6a0a5",
+        "chatSessionId": "sess_a7462b6e-c843-43af-900d-61614cba8318",
+        "timestamp": 1796272792792
+      }
+    ]
+  }
+}
