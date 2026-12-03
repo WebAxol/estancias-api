@@ -294,9 +294,9 @@ Reference lists. Any authenticated caller may read them (`x-permission: auth`).
 ```
 `occurred_at` is the device time of the event. `work_date` is its calendar day in the time zone of the employee's site. `reason` and `client_uuid` are `null` when not set.
 ### GET - List
-`GET /attendance`. Requires `read.attendance.local` or `read.attendance.global`. Returns one sheet per room with its active employees, their entries for the work date and the room's staffing.
+`GET /attendance`. Requires `read.attendance.local` or `read.attendance.global`. Returns one flat list of the active employees in scope, each with their entries for the work date.
 
-Rows per role: a Coordinator gets their own room only, a Manager every room of their site, a Director every room of every site.
+Rows per role: a Coordinator gets the employees of their own room, a Manager those of their site, a Director those of every site.
 
 Query parameters (all optional):
 - `date`: work date `YYYY-MM-DD`. Default: today in each site's time zone.
@@ -304,24 +304,17 @@ Query parameters (all optional):
 - `room_id`: narrows to one room. A Coordinator may only pass their own room.
 
 Responses:
-- 200 `data`: `{ "rooms": [Room sheet] }`, ordered by room id.
+- 200 `data`: `{ "employees": [Attendance row] }`, ordered by employee id.
 - 400 `INVALID_REQUEST`: `date` is not `YYYY-MM-DD`, or an id is not a positive integer.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: the caller lacks the permission (an Employee), a Coordinator has no room, or the requested site or room is outside the caller's scope.
 - 404 `NOT_FOUND`: the requested site does not exist, or the room does not exist or is not in the requested site.
 
-Room sheet:
+Attendance row:
 ```json
-{
-  "room_id": 1,
-  "subsidiary_id": 1,
-  "name": "R1",
-  "date": "2025-01-01",
-  "coverage": { "required": 2, "assigned": 3, "absent": 1, "present": 2, "available": 2, "below_minimum": false },
-  "employees": [{ "employee": Employee, "attendances": [Attendance] }]
-}
+{ "employee": Employee, "attendances": [Attendance] }
 ```
-`available = assigned - absent`. `below_minimum` is `true` when `required > 0` and `available < required`. `assigned` uses the employees' current room. An employee without an entry has an empty `attendances`, and can have more than one entry (for example `EXITED` plus another).
+An employee without an entry has an empty `attendances`, and can have more than one entry (for example `EXITED` plus another). Staffing per room or site is in `GET /coverage`.
 ### GET - History
 `GET /attendance/history`. Requires `read.attendance.local` or `read.attendance.global`. Returns a page of attendance entries with audit fields, newest work date first.
 Rows per role: a Coordinator gets their own room only, a Manager their own site, a Director every site.
@@ -352,7 +345,7 @@ Site coverage:
 ```json
 { "subsidiary_id": 2, "name": "Seed Puebla", "date": "2026-11-26", "required": 14, "assigned": 15, "absent": 3, "present": 11, "rooms_below_minimum": 1, "complete": false }
 ```
-The numbers are the sums over the site's rooms (same definitions as the room `coverage` of `GET /attendance`). `complete` is `true` when no room is below its minimum, so a site with no minimums is complete. `assigned` uses the employees' current rooms, so a past `date` reflects today's room assignments.
+The numbers are the sums over the site's rooms (`available = assigned - absent`; a room is below minimum when `required > 0` and `available < required`). `complete` is `true` when no room is below its minimum, so a site with no minimums is complete. `assigned` uses the employees' current rooms, so a past `date` reflects today's room assignments.
 ### POST - Record
 `POST /attendance`. Requires `write.attendance.local` (`x-permission: write.attendance.local`), and the role Coordinator or Manager. Records attendance for several employees at once. The operation is all or nothing: if any entry fails, nothing is saved. It runs in one transaction.
 

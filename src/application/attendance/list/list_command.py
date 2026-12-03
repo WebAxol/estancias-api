@@ -7,7 +7,7 @@ from src.domain.models.principal import Principal
 
 @dataclass(frozen=True)
 class ListAttendanceCommand:
-    """Room sheets for `date` (today in each site's zone when None).
+    """Employees with their entries for `date` (today in each site's zone when None).
 
     `subsidiary_id` and `room_id` narrow the list inside the caller's scope.
     """

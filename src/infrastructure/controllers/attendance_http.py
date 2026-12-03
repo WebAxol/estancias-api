@@ -28,7 +28,7 @@ from src.application.errors import InvalidCommandError
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.attendance_entry import AttendanceStatus, AttendanceEntry
 from src.domain.ports.token_issuer import TokenIssuer
-from src.domain.models.attendance_view import AttendanceView, RoomSheet
+from src.domain.models.attendance_view import AttendanceView, EmployeeSheetRow
 from src.domain.models.coverage import SiteCoverage
 from src.infrastructure.controllers.employee_http import (
     _parse_int_with_default,
@@ -110,28 +110,10 @@ def _parse_date(raw: str | None) -> date | None:
         raise InvalidCommandError("date must be YYYY-MM-DD") from None
 
 
-def _sheet_to_dict(sheet: RoomSheet) -> dict[str, Any]:
-    c = sheet.coverage
+def _sheet_row_to_dict(row: EmployeeSheetRow) -> dict[str, Any]:
     return {
-        "room_id": sheet.room.id,
-        "subsidiary_id": sheet.room.subsidiary_id,
-        "name": sheet.room.name,
-        "date": sheet.work_date.isoformat(),
-        "coverage": {
-            "required": c.required,
-            "assigned": c.assigned,
-            "absent": c.absent,
-            "present": c.present,
-            "available": c.available,
-            "below_minimum": c.below_minimum,
-        },
-        "employees": [
-            {
-                "employee": _view_to_dict(row.employee),
-                "attendances": [_attendance_to_dict(a) for a in row.attendances],
-            }
-            for row in sheet.employees
-        ],
+        "employee": _view_to_dict(row.employee),
+        "attendances": [_attendance_to_dict(a) for a in row.attendances],
     }
 
 
@@ -252,7 +234,7 @@ class AttendanceController:
     ) -> JSONResponse:
         def action() -> JSONResponse:
             principal = authenticate(self._authenticator, authorization)
-            sheets = self._list.execute(
+            rows = self._list.execute(
                 ListAttendanceCommand(
                     principal=principal,
                     date=_parse_date(day),
@@ -261,7 +243,7 @@ class AttendanceController:
                 )
             )
             return success(
-                "attendance listed", {"rooms": [_sheet_to_dict(s) for s in sheets]}
+                "attendance listed", {"employees": [_sheet_row_to_dict(r) for r in rows]}
             )
 
         return respond(action)
