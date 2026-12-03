@@ -176,3 +176,89 @@ def test_scope_permission_alone_never_suffices(role, own, target, scope_kind):
     )
     assert _read_gate_succeeds(read_principal, target) is False
     assert _write_gate_succeeds(write_principal, target) is False
+
+
+# --- coordinator-permission-overrides: Property 12 --------------------------
+#
+# "A submitted permission is accepted iff it is Overridable for the Target's
+# role": permissions_not_overridable(submitted, overridable_permissions) is
+# empty iff every submitted permission is a member of overridable_permissions;
+# whenever it is non-empty, it names exactly the submitted permissions that
+# are not overridable. This must hold for any set of permission names, not
+# only the four Coordinator permissions named in Requirement 11.3.
+
+_permission_name_pool = [
+    "read.attendance.local",
+    "write.attendance.local",
+    "write.incident.local",
+    "write.capacitation.local",
+    "read.employee.local",
+    "read.incident.local",
+    "read.capacitation.local",
+    "write.employee_capacitation.local",
+    "read.employee_capacitation.local",
+]
+permission_name_sets = st.frozensets(st.sampled_from(_permission_name_pool))
+
+
+@given(permission_name_sets, permission_name_sets)
+def test_not_overridable_is_set_difference(submitted, overridable_permissions):
+    """**Validates: Requirements 12.1, 12.3, 12.4**"""
+    result = policy.permissions_not_overridable(submitted, overridable_permissions)
+    assert result == submitted - overridable_permissions
+
+
+@given(permission_name_sets, permission_name_sets)
+def test_accepted_iff_subset_of_overridable(submitted, overridable_permissions):
+    """A submission is accepted (empty rejection set) exactly when every
+    submitted name is Overridable for the Target's role.
+
+    **Validates: Requirements 12.1, 12.2, 12.4, 12.6, 12.8**
+    """
+    rejected = policy.permissions_not_overridable(submitted, overridable_permissions)
+    accepted = len(rejected) == 0
+    assert accepted == submitted.issubset(overridable_permissions)
+
+
+@given(permission_name_sets, permission_name_sets)
+def test_rejected_names_are_exactly_the_non_overridable_ones(
+    submitted, overridable_permissions
+):
+    """Whenever the result is non-empty, it names exactly the submitted
+    permissions whose row is not overridable — no more, no fewer.
+
+    **Validates: Requirements 12.2, 12.6, 12.8**
+    """
+    rejected = policy.permissions_not_overridable(submitted, overridable_permissions)
+    for name in submitted:
+        assert (name in rejected) == (name not in overridable_permissions)
+    assert rejected.issubset(submitted)
+
+
+def test_empty_submission_is_always_accepted():
+    """**Validates: Requirement 12.4**"""
+    assert policy.permissions_not_overridable(frozenset(), frozenset()) == frozenset()
+    assert (
+        policy.permissions_not_overridable(frozenset(), frozenset({"read.attendance.local"}))
+        == frozenset()
+    )
+
+
+def test_disjoint_sets_reject_everything_submitted():
+    """**Validates: Requirements 12.2, 12.6, 12.8**"""
+    submitted = frozenset({"write.incident.local", "write.capacitation.local"})
+    overridable_permissions = frozenset({"read.attendance.local"})
+    assert (
+        policy.permissions_not_overridable(submitted, overridable_permissions)
+        == submitted
+    )
+
+
+def test_full_overlap_rejects_nothing():
+    """**Validates: Requirements 12.1, 12.4, 12.6**"""
+    permissions = frozenset(
+        {"read.attendance.local", "write.attendance.local", "write.incident.local"}
+    )
+    assert (
+        policy.permissions_not_overridable(permissions, permissions) == frozenset()
+    )

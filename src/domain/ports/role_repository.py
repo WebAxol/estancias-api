@@ -12,3 +12,8 @@ class RoleRepository(ABC):
     @abstractmethod
     def permissions_for(self, role_id: int) -> frozenset[str]:
         """Return the permission names of the role, or an empty set when it has none."""
+
+    @abstractmethod
+    def overridable_permissions_for(self, role_id: int) -> frozenset[str]:
+        """Return the permission names of the role whose RolePermission row has
+        overridable set to true, or an empty set when it has none."""

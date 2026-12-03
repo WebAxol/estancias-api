@@ -32,3 +32,16 @@ class PostgresRoleRepository(RoleRepository):
                 (role_id,),
             ).fetchall()
         return frozenset(row[0] for row in rows)
+
+    def overridable_permissions_for(self, role_id: int) -> frozenset[str]:
+        with self._pool.connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT p.name
+                FROM RolePermission rp
+                JOIN Permission p ON p.uniqueId = rp.permission_id
+                WHERE rp.role_id = %s AND rp.overridable
+                """,
+                (role_id,),
+            ).fetchall()
+        return frozenset(row[0] for row in rows)
