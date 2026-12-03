@@ -49,6 +49,8 @@ from src.application.errors import (
 from src.domain.models.access import Scope
 from src.domain.models.subsidiary import Room, RoomView, Subsidiary
 from src.domain.ports.subsidiary_repository import SubsidiaryRepository
+from src.domain.models.manager_summary import ManagerSummary
+from src.domain.ports.manager_query import ManagerQueryPort
 from src.domain.models.employee import Schedule
 from src.domain.ports.schedule_repository import ScheduleRepository
 from src.domain.models.token_claims import TokenClaims
@@ -500,6 +502,20 @@ class FakeSubsidiaryRepository(SubsidiaryRepository):
         return len(
             [e for e in self._employees.list_by_room(room_id) if e.terminated_at is None]
         )
+
+
+class FakeManagerQuery(ManagerQueryPort):
+    """Returns managers from an in-memory dict and records each call."""
+
+    def __init__(self, managers: dict[int, ManagerSummary] | None = None) -> None:
+        self.managers = dict(managers or {})
+        self.calls = 0
+        self.received: list[list[int]] = []
+
+    def find_managers(self, subsidiary_ids: list[int]) -> dict[int, ManagerSummary]:
+        self.calls += 1
+        self.received.append(list(subsidiary_ids))
+        return {i: self.managers[i] for i in subsidiary_ids if i in self.managers}
 
 
 class FakeScheduleRepository(ScheduleRepository):

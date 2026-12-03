@@ -37,25 +37,25 @@ Paths under `src/`, `tests/` and `docs/` are relative to the `api/` repository. 
     - Tag with `Feature: subsidiary-manager-retrieval, Property 2`; at least 100 iterations
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4**
 
-- [ ] 3. Change the use cases
-  - [ ] 3.1 Add `FakeManagerQuery` to `tests/fakes.py`
+- [x] 3. Change the use cases
+  - [x] 3.1 Add `FakeManagerQuery` to `tests/fakes.py`
     - Implement `ManagerQueryPort` over an in-memory `dict[int, ManagerSummary]`, defaulting to empty
     - Record the number of `find_managers` calls and the ids received, so tests can assert call counts
     - _Requirements: 2.4, 2.5, 5.3_
 
-  - [ ] 3.2 Update `ListSubsidiariesUseCase`
+  - [x] 3.2 Update `ListSubsidiariesUseCase`
     - In `src/application/subsidiary/list/list_usecase.py`, accept `managers: ManagerQueryPort` in the constructor
     - Call `find_managers` once with all returned ids and attach each manager with `dataclasses.replace`, using `None` when absent
     - Return an empty list when the repository returns none
     - _Requirements: 1.3, 1.5, 2.4, 2.6, 2.7, 5.2_
 
-  - [ ] 3.3 Update `GetSubsidiaryUseCase`
+  - [x] 3.3 Update `GetSubsidiaryUseCase`
     - In `src/application/subsidiary/get/get_usecase.py`, accept `managers: ManagerQueryPort` in the constructor
     - Keep both `SubsidiaryNotFoundError` branches unchanged and returning before any call to the port
     - Call `find_managers([site.id])` once and attach the result with `replace`
     - _Requirements: 1.4, 1.5, 2.5, 2.6, 2.7, 5.3_
 
-  - [ ] 3.4 Update existing use case tests for the new constructors
+  - [x] 3.4 Update existing use case tests for the new constructors
     - Update `tests/application/subsidiary/list/test_list_usecase.py` and `tests/application/subsidiary/get/test_get_usecase.py` to build the use cases with a `FakeManagerQuery`
     - Fix any other test that constructs these use cases (search `ListSubsidiariesUseCase(` and `GetSubsidiaryUseCase(` under `tests/`, including `tests/infrastructure/http/`)
     - _Requirements: 2.6, 5.1_

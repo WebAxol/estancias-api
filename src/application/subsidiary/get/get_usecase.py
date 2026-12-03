@@ -1,10 +1,19 @@
+from dataclasses import replace
+
 from src.application.errors import SubsidiaryNotFoundError
 from src.application.subsidiary.get.get_command import GetSubsidiaryCommand
 from src.domain.models.subsidiary import Subsidiary
+from src.domain.ports.manager_query import ManagerQueryPort
 from src.domain.ports.subsidiary_repository import SubsidiaryRepository
+
+
 class GetSubsidiaryUseCase:
-    def __init__(self, subsidiaries: SubsidiaryRepository) -> None:
+    def __init__(
+        self, subsidiaries: SubsidiaryRepository, managers: ManagerQueryPort
+    ) -> None:
         self._subsidiaries = subsidiaries
+        self._managers = managers
+
     def execute(self, command: GetSubsidiaryCommand) -> Subsidiary:
         """Return the caller's own site.
         Any authenticated caller may read their own site, so no permission is needed.
@@ -18,4 +27,5 @@ class GetSubsidiaryUseCase:
         site = self._subsidiaries.find_by_id(site_id)
         if site is None:
             raise SubsidiaryNotFoundError("subsidiary does not exist")
-        return site
+        manager = self._managers.find_managers([site.id]).get(site.id)
+        return replace(site, manager=manager)
