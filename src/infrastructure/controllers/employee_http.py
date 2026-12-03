@@ -29,8 +29,15 @@ from src.application.employee.reinstate.reinstate_command import (
 from src.application.employee.reinstate.reinstate_usecase import (
     ReinstateEmployeeUseCase,
 )
+from src.application.employee.permission.override.override_command import (
+    OverrideDeniedPermissionsCommand,
+)
+from src.application.employee.permission.override.override_usecase import (
+    OverrideDeniedPermissionsUseCase,
+)
 from src.application.employee.schedule.read.read_command import ReadMyScheduleCommand
 from src.application.employee.schedule.read.read_usecase import ReadMyScheduleUseCase
+from src.application.errors import InvalidCommandError
 from src.infrastructure.controllers.catalog_http import schedule_to_dict
 from src.application.session.authenticate.authenticate_usecase import AuthenticateUseCase
 from src.domain.models.employee import Employee
@@ -104,13 +111,19 @@ def _parse_int_with_default(raw: str | None, default: int) -> int | str:
         return raw
 
 
-def _parse_bool(raw: str | None) -> bool:
-    """Return True when `raw` is None or 'true', False when 'false'. Default is True."""
-    if raw is None or raw == "true":
+def _parse_bool(raw: str | None, default: bool = True) -> bool:
+    """Return True/False when `raw` is 'true'/'false', or `default` when `raw` is None.
+
+    Any other value is rejected as an invalid command, surfaced by `respond()` as
+    `400 INVALID_REQUEST`.
+    """
+    if raw is None:
+        return default
+    if raw == "true":
         return True
     if raw == "false":
         return False
-    return True  # default for invalid values
+    raise InvalidCommandError("value must be 'true' or 'false'")
 
 
 class EmployeeController:
@@ -126,6 +139,7 @@ class EmployeeController:
         terminate_employee: TerminateEmployeeUseCase,
         reinstate_employee: ReinstateEmployeeUseCase,
         read_my_schedule: ReadMyScheduleUseCase | None = None,
+        override_permissions: OverrideDeniedPermissionsUseCase | None = None,
     ) -> None:
         self._read_my_schedule = read_my_schedule
         self._change_password = change_password
@@ -137,6 +151,7 @@ class EmployeeController:
         self._tokens = tokens
         self._terminate = terminate_employee
         self._reinstate = reinstate_employee
+        self._override_permissions = override_permissions
 
     def register(self, authorization: str | None, body: dict[str, Any]) -> JSONResponse:
         def action() -> JSONResponse:
@@ -170,6 +185,7 @@ class EmployeeController:
         active: str | None,
         limit: str | None,
         offset: str | None,
+        with_permissions: str | None = None,
     ) -> JSONResponse:
         def action() -> JSONResponse:
             principal = authenticate(self._authenticator, authorization)
@@ -182,13 +198,20 @@ class EmployeeController:
                 active=_parse_bool(active),
                 limit=_parse_int_with_default(limit, 200),
                 offset=_parse_int_with_default(offset, 0),
+                with_permissions=_parse_bool(with_permissions, default=False),
             )
             result = self._list.execute(command)
+            employees = []
+            for v in result.page.items:
+                entry = _view_to_dict(v)
+                if command.with_permissions:
+                    entry["permissions"] = result.permissions.get(v.employee.id)
+                employees.append(entry)
             return success(
                 "employees listed",
                 {
-                    "employees": [_view_to_dict(v) for v in result.items],
-                    "total": result.total,
+                    "employees": employees,
+                    "total": result.page.total,
                 },
             )
 
@@ -268,6 +291,22 @@ class EmployeeController:
             return success("employee reinstated", {"employee": _view_to_dict(view)})
 
         return respond(action)
+
+    def override_permissions(
+        self, authorization: str | None, employee_id: int, body: dict[str, Any]
+    ) -> JSONResponse:
+        def action() -> JSONResponse:
+            principal = authenticate(self._authenticator, authorization)
+            command = OverrideDeniedPermissionsCommand(
+                principal=principal,
+                target_employee_id=employee_id,
+                denied_permissions=body.get("denied_permissions"),
+            )
+            permissions = self._override_permissions.execute(command)
+            return success("permissions overridden", {"permissions": permissions})
+
+        return respond(action)
+
     def my_schedule(self, authorization: str | None) -> JSONResponse:
         def action() -> JSONResponse:
             principal = authenticate(self._authenticator, authorization)

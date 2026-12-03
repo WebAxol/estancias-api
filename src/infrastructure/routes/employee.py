@@ -19,6 +19,7 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
         active: str | None = Query(None),
         limit: str | None = Query(None),
         offset: str | None = Query(None),
+        with_permissions: str | None = Query(None, alias="withPermissions"),
     ):
         return controller.list(
             authorization,
@@ -29,6 +30,7 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
             active,
             limit,
             offset,
+            with_permissions,
         )
 
     @router.get("/{employee_id}", openapi_extra=permission_extra("read.employee.*"))
@@ -77,5 +79,18 @@ def build_employee_router(controller: EmployeeController) -> APIRouter:
         employee_id: int = ...,
     ):
         return controller.reinstate(authorization, employee_id)
+
+    @router.put(
+        "/{employee_id}/permissions",
+        openapi_extra=permission_extra("write.employee_permission"),
+    )
+    def override_employee_permissions(
+        authorization: str | None = Header(None),
+        employee_id: int = ...,
+        body: dict[str, Any] = Body(...),
+    ):
+        # NOTE: `EmployeeController.override_permissions` is implemented in
+        # task 12.2; this route wires to that controller method name.
+        return controller.override_permissions(authorization, employee_id, body)
 
     return router

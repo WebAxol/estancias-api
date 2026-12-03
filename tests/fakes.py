@@ -24,6 +24,7 @@ from src.domain.ports.clock import Clock
 from src.domain.ports.employee_capacitation_repository import (
     EmployeeCapacitationRepository,
 )
+from src.domain.ports.denied_permission_repository import DeniedPermissionRepository
 from src.domain.models.employee_view import (
     EmployeeFilter,
     EmployeeSessionState,
@@ -760,3 +761,43 @@ class FakeReportQuery(ReportQuery):
 
     def personnel_changes(self, scope, date_from, date_to):
         return iter(self._answer("personnel_changes", scope, date_from, date_to))
+
+
+class FakeDeniedPermissionRepository(DeniedPermissionRepository):
+    """In-memory Denied_Set per employee; records each call for assertions."""
+
+    def __init__(
+        self,
+        denied: dict[int, frozenset[str]] | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self._denied: dict[int, frozenset[str]] = {
+            employee_id: frozenset(names) for employee_id, names in (denied or {}).items()
+        }
+        self._error = error
+        self.denied_for_calls: list[int] = []
+        self.denied_for_many_calls: list[list[int]] = []
+        self.replace_calls: list[tuple[int, frozenset[str], int]] = []
+
+    def denied_for(self, employee_id: int) -> frozenset[str]:
+        self.denied_for_calls.append(employee_id)
+        if self._error is not None:
+            raise self._error
+        return self._denied.get(employee_id, frozenset())
+
+    def denied_for_many(self, employee_ids: list[int]) -> dict[int, frozenset[str]]:
+        self.denied_for_many_calls.append(list(employee_ids))
+        return {
+            employee_id: self._denied[employee_id]
+            for employee_id in employee_ids
+            if self._denied.get(employee_id)
+        }
+
+    def replace(
+        self, employee_id: int, permission_names: frozenset[str], actor_id: int
+    ) -> None:
+        self.replace_calls.append((employee_id, frozenset(permission_names), actor_id))
+        if frozenset(permission_names):
+            self._denied[employee_id] = frozenset(permission_names)
+        else:
+            self._denied.pop(employee_id, None)

@@ -45,11 +45,18 @@ _RULE_MESSAGES = {
     "ck_schedule_day_times": "The exit time must be after the entry time.",
 }
 
-# trg_employee_room raises a check_violation without a constraint name.
+# trg_employee_room and trg_employee_denied_permission_check raise a
+# check_violation without a constraint name.
 _TRIGGER_MESSAGES = (
     ("does not belong to subsidiary", "The room does not belong to the site."),
     ("aliases cannot be set", "Role aliases cannot be set on this site."),
     ("does not accept aliases", "This role does not accept aliases."),
+    ("is not a Coordinator", "The employee is not a Coordinator."),
+    ("cannot be denied", "This permission cannot be denied."),
+    (
+        "is not in the Coordinator role permissions",
+        "The permission is not part of the Coordinator role's permissions.",
+    ),
 )
 
 _DEFAULT_RULE_MESSAGE = "The data violates an integrity rule."

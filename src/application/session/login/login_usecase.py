@@ -8,6 +8,7 @@ from src.domain.models.session import IssuedSession
 from src.domain.models.token_claims import TokenClaims
 from src.domain.policies.login_throttle import is_locked
 from src.domain.ports.clock import Clock
+from src.domain.ports.denied_permission_repository import DeniedPermissionRepository
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.login_attempt_repository import LoginAttemptRepository
 from src.domain.ports.password_hasher import PasswordHasher
@@ -28,6 +29,7 @@ class LoginUseCase:
         tokens: TokenIssuer,
         clock: Clock,
         subsidiaries: SubsidiaryRepository,
+        denied_permissions: DeniedPermissionRepository,
         max_failures: int = 5,
         lock_minutes: int = 15,
     ) -> None:
@@ -38,6 +40,7 @@ class LoginUseCase:
         self._tokens = tokens
         self._clock = clock
         self._subsidiaries = subsidiaries
+        self._denied_permissions = denied_permissions
         self._max_failures = max_failures
         self._lock = timedelta(minutes=lock_minutes)
         # Verified when the email is unknown so the response time does not
@@ -71,7 +74,9 @@ class LoginUseCase:
             self._attempts.record(command.email, now, False)
             raise AuthenticationError("invalid credentials")
         self._attempts.record(command.email, now, True)
-        permissions = self._roles.permissions_for(employee.role_id)
+        role_permissions = self._roles.permissions_for(employee.role_id)
+        denied = self._denied_permissions.denied_for(employee.id)
+        permissions = role_permissions - denied
         subsidiary_id = None if role.name is RoleName.DIRECTOR else employee.subsidiary_id
         issued = self._tokens.issue(
             TokenClaims(

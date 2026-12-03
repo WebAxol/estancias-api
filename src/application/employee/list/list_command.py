@@ -12,6 +12,8 @@ class ListEmployeesCommand:
     gets their own site and a caller with the global permission gets every site.
     `active=True` (default) hides terminated employees, `False` shows only them.
     `limit` and `offset` are checked when the page is built.
+    `with_permissions` additionally requires `read.employee_permission` and
+    reports each Coordinator's permission map.
     """
 
     principal: Principal
@@ -22,6 +24,7 @@ class ListEmployeesCommand:
     active: bool = True
     limit: int = 200
     offset: int = 0
+    with_permissions: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.principal, Principal):
@@ -32,6 +35,8 @@ class ListEmployeesCommand:
                 raise InvalidCommandError(f"{name} must be a positive integer")
         if not isinstance(self.active, bool):
             raise InvalidCommandError("active must be true or false")
+        if not isinstance(self.with_permissions, bool):
+            raise InvalidCommandError("with_permissions must be true or false")
         Page(limit=self.limit, offset=self.offset)
 
     @property

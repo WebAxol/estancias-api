@@ -9,6 +9,7 @@ from tests.fakes import (
     DEFAULT_PERMISSIONS,
     NOW,
     FakeClock,
+    FakeDeniedPermissionRepository,
     FakeEmployeeRepository,
     FakeSubsidiaryRepository,
     FakeLoginAttemptRepository,
@@ -33,7 +34,7 @@ def employees():
 def usecase(employees, hasher, tokens, attempts):
     return LoginUseCase(
         employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock(),
-        FakeSubsidiaryRepository(),
+        FakeSubsidiaryRepository(), FakeDeniedPermissionRepository(),
     )
 def test_valid_credentials_return_session_and_profile(usecase, tokens, attempts):
     result = usecase.execute(LoginCommand("ana@example.com", "secret"))
@@ -55,7 +56,7 @@ def test_director_has_no_subsidiary(hasher, tokens, attempts):
     employees = FakeEmployeeRepository(make_employee(role_id=4, subsidiary_id=3))
     uc = LoginUseCase(
         employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock(),
-        FakeSubsidiaryRepository(),
+        FakeSubsidiaryRepository(), FakeDeniedPermissionRepository(),
     )
     result = uc.execute(LoginCommand("ana@example.com", "secret"))
     assert tokens.calls[0].subsidiary_id is None
@@ -98,7 +99,7 @@ def test_lock_ends_after_the_window(employees, hasher, tokens, attempts):
     clock = FakeClock()
     uc = LoginUseCase(
         employees, FakeRoleRepository(), attempts, hasher, tokens, clock,
-        FakeSubsidiaryRepository(),
+        FakeSubsidiaryRepository(), FakeDeniedPermissionRepository(),
     )
     for _ in range(5):
         with pytest.raises(AuthenticationError):
@@ -112,6 +113,20 @@ def test_success_resets_the_failure_count(usecase):
     usecase.execute(LoginCommand("ana@example.com", "secret"))
     with pytest.raises(AuthenticationError):
         usecase.execute(LoginCommand("ana@example.com", "wrong"))
+def test_denied_for_raising_propagates_and_issues_no_token(
+    employees, hasher, tokens, attempts
+):
+    denied_permissions = FakeDeniedPermissionRepository(error=RuntimeError("boom"))
+    uc = LoginUseCase(
+        employees, FakeRoleRepository(), attempts, hasher, tokens, FakeClock(),
+        FakeSubsidiaryRepository(), denied_permissions,
+    )
+    with pytest.raises(RuntimeError, match="boom"):
+        uc.execute(LoginCommand("ana@example.com", "secret"))
+    assert tokens.calls == []
+    assert denied_permissions.denied_for_calls == [10]
+
+
 def test_each_login_issues_a_new_session(usecase):
     first = usecase.execute(LoginCommand("ana@example.com", "secret"))
     second = usecase.execute(LoginCommand("ana@example.com", "secret"))

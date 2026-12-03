@@ -65,6 +65,9 @@ from src.application.employee.update.update_usecase import UpdateEmployeeUseCase
 from src.application.employee.terminate.terminate_usecase import TerminateEmployeeUseCase
 from src.application.employee.reinstate.reinstate_usecase import ReinstateEmployeeUseCase
 from src.application.employee.password.change.change_usecase import ChangePasswordUseCase
+from src.application.employee.permission.override.override_usecase import (
+    OverrideDeniedPermissionsUseCase,
+)
 from src.application.subsidiary.get.get_usecase import GetSubsidiaryUseCase
 from src.application.subsidiary.list.list_usecase import ListSubsidiariesUseCase
 from src.application.subsidiary.rooms.create.create_usecase import CreateRoomUseCase
@@ -110,6 +113,9 @@ from src.infrastructure.repository.postgres_employee_repository import (
 )
 from src.infrastructure.repository.postgres_coordinator_query import (
     PostgresCoordinatorQuery,
+)
+from src.infrastructure.repository.postgres_denied_permission_repository import (
+    PostgresDeniedPermissionRepository,
 )
 from src.infrastructure.repository.postgres_incident_query import PostgresIncidentQuery
 from src.infrastructure.repository.postgres_incident_repository import (
@@ -194,6 +200,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     subsidiaries = PostgresSubsidiaryRepository(pool)
     schedules = PostgresScheduleRepository(pool)
     login_attempts = PostgresLoginAttemptRepository(pool, clock)
+    denied_permissions = PostgresDeniedPermissionRepository(pool)
 
     admin_email = env.get("BOOTSTRAP_ADMIN_EMAIL")
     if admin_email:
@@ -222,6 +229,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
             tokens,
             clock,
             subsidiaries,
+            denied_permissions,
             max_failures=int(env.get("LOGIN_MAX_FAILURES", "5")),
             lock_minutes=int(env.get("LOGIN_LOCK_MINUTES", "15")),
         ),
@@ -232,7 +240,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     )
     employee_controller = EmployeeController(
         RegisterEmployeeUseCase(employees, roles, subsidiaries, hasher),
-        ListEmployeesUseCase(employees, subsidiaries),
+        ListEmployeesUseCase(employees, subsidiaries, roles, denied_permissions),
         GetEmployeeUseCase(employees),
         UpdateEmployeeUseCase(employees, roles, subsidiaries),
         tokens,
@@ -241,6 +249,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         TerminateEmployeeUseCase(employees),
         ReinstateEmployeeUseCase(employees),
         ReadMyScheduleUseCase(employees, schedules),
+        OverrideDeniedPermissionsUseCase(employees, roles, denied_permissions),
     )
     catalog_controller = CatalogController(
         ListCatalogUseCase(PostgresCatalogQuery(pool), schedules), authenticator
