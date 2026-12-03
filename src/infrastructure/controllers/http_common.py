@@ -17,7 +17,11 @@ from src.application.errors import (
     IntegrityRuleError,
     InvalidCommandError,
     NotFoundError,
+    PermissionNotDeniableError,
+    SelfPermissionChangeError,
+    TargetRoleNotSupportedError,
     TooManyAttemptsError,
+    UnknownPermissionError,
 )
 from src.domain.errors import AccessDeniedError, DomainError, InvalidTokenError
 from src.application.session.authenticate.authenticate_command import (
@@ -49,6 +53,10 @@ _ERROR_MAP: tuple[tuple[type[Exception], int, str], ...] = (
     (AttendanceAlreadyRecordedError, 409, "CONFLICT"),
     (EmailAlreadyRegisteredError, 409, "CONFLICT"),
     (CapacitationAlreadyAssignedError, 409, "CONFLICT"),
+    (TargetRoleNotSupportedError, 400, "INVALID_REQUEST"),
+    (UnknownPermissionError, 400, "INVALID_REQUEST"),
+    (PermissionNotDeniableError, 400, "INVALID_REQUEST"),
+    (SelfPermissionChangeError, 400, "INVALID_REQUEST"),
     (DomainError, 400, "INVALID_REQUEST"),
 )
 

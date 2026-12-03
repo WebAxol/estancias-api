@@ -1,6 +1,6 @@
 # Role-Based Access Control (RBAC)
 
-Status: v4. Questions Q1 to Q5 are closed in section 9. Source of truth for the permission names seeded by the migrations `004`, `012` and `014` in `../db/migrations`.
+Status: v5. Questions Q1 to Q5 are closed in section 9. Source of truth for the permission names seeded by the migrations `004`, `012`, `014` and `018` in `../db/migrations`.
 
 ## 1. Overview
 
@@ -31,6 +31,8 @@ Rules:
 
 - Permissions are explicit. `write` does not imply `read`, and `global` does not imply `local`. A role holds exactly the permissions listed for it in section 6.
 - Only the permissions in section 4 exist.
+
+`read.employee_permission` and `write.employee_permission` (added in migration `018`, see section 4) are a deliberate exception to this format: they carry no scope segment. They never decide whether a request reaches a caller's own subsidiary or any subsidiary. They only gate, in addition to the existing scope permission, whether the caller may read or write a Coordinator's individual permission overrides at all. See section 7.5 for the full rule.
 
 ## 3. Roles
 
@@ -72,11 +74,13 @@ Inheritance is a modelling convenience in the diagram. In the database each role
 | `read.report.global`                  | Same reports for all subsidiaries. New in migration `014`. |
 | `read.coordinator.local`              | Consult the coordinator overview (coordinators, their rooms and incidents) of the caller's subsidiary. New in migration `014`. |
 | `read.coordinator.global`             | Same overview for all subsidiaries. New in migration `014`. |
+| `read.employee_permission`            | No scope (see section 2). Additional gate to read a Coordinator's individual permission overrides (`withPermissions` on the employee list). The scope of the read (own subsidiary or any subsidiary) still comes only from `read.employee.local`/`read.employee.global`. New in migration `018`. |
+| `write.employee_permission`           | No scope (see section 2). Additional gate to replace a Coordinator's individual permission overrides (`employee/permission/override`). The scope of the write still comes only from `write.employee.local`/`write.employee.global`. New in migration `018`. |
 
 Changes from v1: `write.capacitation.local` is new. Courses are created per subsidiary, so Coordinador and Responsable do not receive the global permission.
 
-Added in v3 (migration `012-seed-new-permissions.sql`): the course-reading permissions. An employee reads their own courses (RF-13) with only a valid token and no permission, like "consultar horario". Added in v4 (migration `014-api-permissions-and-login-throttle.sql`): the four report and coordinator permissions above. The migration also adds a unique constraint on `Permission.name` and the `LoginAttempt` table used by login throttling (not a permission).
-Not defined yet: any permission for "Controlar accesos de coordinadores", which is out of scope until the use case is defined.
+Added in v3 (migration `012-seed-new-permissions.sql`): the course-reading permissions. An employee reads their own courses (RF-13) with only a valid token and no permission, like "consultar horario". Added in v4 (migration `014-api-permissions-and-login-throttle.sql`): the four report and coordinator permissions above. The migration also adds a unique constraint on `Permission.name` and the `LoginAttempt` table used by login throttling (not a permission). Added in v5 (migration `018-employee-permission-overrides.sql`): `read.employee_permission` and `write.employee_permission`, see section 7.5.
+Not defined yet: any permission for "Controlar accesos de coordinadores" beyond the override use case described in section 7.5, which now covers denying individual Coordinator permissions; broader access control over coordinators remains out of scope.
 
 ## 5. Use case to permission mapping
 
@@ -99,7 +103,9 @@ Not defined yet: any permission for "Controlar accesos de coordinadores", which 
 | Alta de personal                            | `write.employee.local` (`write.employee.global` for the Director) | Responsable, Director |
 | Crear curso                                 | `write.capacitation.local` (`write.capacitation.global` for the Director) | Responsable, Coordinador, Director |
 | Asignar curso                               | `write.employee_capacitation.local` | Responsable, Coordinador |
-| Controlar accesos de coordinadores          | undefined | out of scope |
+| Consultar permisos de un coordinador (`withPermissions` on the employee list, section 7.5) | `read.employee_permission` plus `read.employee.local`/`read.employee.global` | Responsable, Director |
+| Anular/restablecer permisos de un coordinador (`employee/permission/override`, section 7.5) | `write.employee_permission` plus `write.employee.local`/`write.employee.global` | Responsable, Director |
+| Controlar accesos de coordinadores (beyond the two rows above) | undefined | out of scope |
 
 Notes:
 
@@ -134,12 +140,15 @@ Notes:
 | `read.report.global`                |          |             |             | x        |
 | `read.coordinator.local`            |          |             | x           |          |
 | `read.coordinator.global`           |          |             |             | x        |
+| `read.employee_permission`          |          |             | x           | x        |
+| `write.employee_permission`         |          |             | x           | x        |
 
 Assumptions behind this table:
 
 - Responsable lacks Coordinador's incident registration (`write.incident.local`). It keeps `read.incident.local` (RF-14) and holds the report and coordinator permissions, which Coordinador does not (Q4).
 - Director holds Responsable's capabilities at global scope instead of the local permissions, since the Director belongs to no single subsidiary (Q5). The Director has no write permission for attendance or incidents.
 - Role names in the database (`Role.name`) are `Employee`, `Coordinator`, `Manager` and `Director`. The English names are the ones the API uses in the `role_name` claim.
+- `read.employee_permission` and `write.employee_permission` are assigned to Responsable (Manager) and Director only, never to Empleado or Coordinador: a Coordinator cannot read or change their own, or any other Coordinator's, permission overrides. Both permissions carry no scope; see section 2 and section 7.5.
 
 ## 7. Permission handling
 
@@ -209,7 +218,52 @@ For every protected endpoint:
 - Rotating `JWT_SECRET` invalidates all tokens.
 - The token is signed, not encrypted. Permissions must not contain sensitive data.
 
+### 7.5 Coordinator permission overrides
+
+Added in v5 (migration `018-employee-permission-overrides.sql`). A Manager or Director can deny individual permissions of one Coordinator at a time, on top of the role the Coordinator already holds. Roles stay the only way to *grant* access; this feature only takes permissions away from one employee.
+
+#### 7.5.1 Deny_Override
+
+A **Deny_Override** is a record that denies one permission to one employee. It is stored as one row in the `EmployeeDeniedPermission` table, linking an employee id, a permission id and an audit metadata record (who made the change and when). A Deny_Override only exists for an employee whose role is Coordinator, and only for a permission that belongs to the Coordinator role's permissions; the database enforces both restrictions regardless of which code path writes the row, so a Deny_Override can never grant a permission the role lacks. The set of permissions denied for one employee is their **Denied_Set**.
+
+#### 7.5.2 Effective permissions
+
+An employee's **Effective_Permissions** are the role's permissions minus the employee's Denied_Set:
+
+```
+Effective_Permissions = Role_Permissions - Denied_Set
+```
+
+For an employee with no Deny_Override, Effective_Permissions equal Role_Permissions exactly, so nothing changes for Empleado, Responsable, Director or a Coordinator that has never been overridden. Login (section 7.1) embeds Effective_Permissions, not Role_Permissions, in the token and in the login profile. The employee list endpoint can also return, per Coordinator, a permission map whose keys are the Coordinator role's permissions and whose values are `true` when the permission is in Effective_Permissions and `false` when it is in the Denied_Set.
+
+#### 7.5.3 Non-deniable permission
+
+`write.attendance.local` is the one **Non_Deniable_Permission**: it can never be put in a Deny_Override, because it covers both a Coordinator's own check-in/out and group attendance for their room (section 2, section 9 Q1). An override request naming `write.attendance.local` is rejected as a validation error and changes nothing; the database trigger backing `EmployeeDeniedPermission` rejects it as a second line of defense. Every other permission a Coordinator holds is deniable.
+
+#### 7.5.4 The additional-gate permissions
+
+`read.employee_permission` and `write.employee_permission` (section 2, section 4) gate this feature on top of the existing employee permissions:
+
+- Reading a Coordinator's permission map requires `read.employee_permission` **and** at least one of `read.employee.local`/`read.employee.global`.
+- Replacing a Coordinator's Denied_Set requires `write.employee_permission` **and** at least one of `write.employee.local`/`write.employee.global`.
+
+The scope of the operation (own subsidiary only, or any subsidiary) always comes from the `employee.local`/`employee.global` permission of the matching capability, never from the two new permissions. A caller holding only `read.employee_permission`/`write.employee_permission` and no matching `employee.local`/`employee.global` permission is denied with the same uniform access-denied error as any other missing permission (section 7.3).
+
+#### 7.5.5 Session invalidation after an override
+
+Overriding a Coordinator's Denied_Set writes one employee change record for that Coordinator, in the same database transaction as the Denied_Set replacement, of a type distinct from `HIRED`, `TRANSFERRED`, `ROLE_CHANGED` and `TERMINATED`. This reuses the invalidation rule of section 7.4: `AuthenticateUseCase` compares the newest `EmployeeChange.changed_at` of the Coordinator with the token's `iat`, both **truncated to whole seconds**.
+
+- A token whose truncated `iat` is strictly earlier than the truncated `changed_at` of the override is rejected with `401`, even though the system never saw that token's `jti`.
+- A token whose truncated `iat` is equal to or later than the truncated `changed_at` is **not** invalidated by the override: a token issued in the same second as the override survives it. This is the one-second precision limit of the existing rule, unchanged by this feature.
+- No other employee's sessions are affected: an override on one Coordinator never invalidates tokens of the Caller or of any other employee.
+- Submitting the same Denied_Set that is already stored is a no-op: no employee change record is written and no session is invalidated.
+- After the override, the Coordinator logs in again and receives a new token carrying the new Effective_Permissions, which `AuthenticateUseCase` accepts.
+
 ## 8. Changes from the previous versions
+Version 5:
+- Added `read.employee_permission` and `write.employee_permission` (migration `018`) to the catalogue (section 4), the use case mapping (section 5) and the role assignment matrix (section 6), assigned to Responsable and Director only.
+- Documented that both new permissions carry no scope and act only as an additional gate on top of the existing `employee.local`/`employee.global` permissions (section 2, section 7.5.4).
+- Added section 7.5 describing the Deny_Override, the Effective_Permissions rule, the Non_Deniable_Permission `write.attendance.local`, and session invalidation after an override, including the one-second truncation and the same-second non-invalidation note.
 Version 4:
 - Added the report and coordinator permissions of migration `014` to the catalogue, the use case mapping and the matrix. Reports no longer reuse `read.attendance.*` and `read.employee.*`, so Coordinador cannot read them.
 - Added the `role_name` claim, the `Principal` step in the authorization flow and the token invalidation rule.

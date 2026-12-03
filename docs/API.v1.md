@@ -55,6 +55,7 @@ Rows each role receives in the main lists:
 | `PUT /employee/me/password`, `GET /employee/me/schedule` | `auth` |
 | `GET /employee`, `GET /employee/{id}` | `read.employee.*` |
 | `POST /employee`, `PATCH /employee/{id}`, `POST` and `DELETE /employee/{id}/termination` | `write.employee.*` |
+| `PUT /employee/{employee_id}/permissions` | `write.employee_permission` + `write.employee.*` |
 | `GET /personnel-type`, `GET /role`, `GET /schedule`, `GET /incident/type` | `auth` |
 | `GET /subsidiary`, `GET /room` | `read.employee.*` |
 | `POST /room`, `PATCH /room/{id}` | `write.employee.*` |
@@ -110,6 +111,8 @@ Lists that accept `limit` (default 200, 1 to 1000) and `offset` (default 0) retu
 ```
 `role_alias` is the alias of the employee's own site, `null` when none. `password_hash` is never returned. `personnel_type` is the name of the personnel type (for example `"Kitchen staff"`). Requests still take `personnel_type_id`.
 
+When a list entry is returned with `withPermissions=true` (see "GET - List"), it additionally has a `permissions` field: an object mapping each permission name in the Coordinator role's permissions to `true` (held) or `false` (denied), for a Coordinator; `null` for every other role, and omitted entirely when `withPermissions` was not requested.
+
 ## Session
 
 ### POST - Login
@@ -157,11 +160,12 @@ Query parameters (all optional):
 | `personnel_type_id` | integer | Positive. |
 | `role_id`           | integer | Positive. |
 | `active`            | boolean | `true` (default) hides terminated employees, `false` returns only them. |
+| `withPermissions`   | boolean | Default `false`. When `true`, requires `read.employee_permission` in addition to `read.employee.*`, and each entry of `data.employees[]` gains a `permissions` field (see "Employee object"). |
 | `limit`, `offset`   | integer | Default 200 and 0. `limit` from 1 to 1000. |
 
 Responses:
 - 200 `data`: `{ "employees": [Employee], "total": 0 }`. `total` counts all matches, not only the page.
-- 400 `INVALID_REQUEST`: invalid filter or page.
+- 400 `INVALID_REQUEST`: invalid filter or page, or `withPermissions` is not `true` or `false`.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: the caller lacks the permission, or a local caller names another site.
 - 404 `NOT_FOUND`: the requested site does not exist.
@@ -223,6 +227,23 @@ Responses:
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 - 403 `FORBIDDEN`: the caller lacks the permission, or cannot manage the target.
 - 404 `NOT_FOUND`: the employee does not exist.
+
+### PUT - Override permissions
+`PUT /employee/{employee_id}/permissions`. Requires `write.employee_permission`, in addition to `write.employee.local` or `write.employee.global` (`x-permission: write.employee_permission`). Replaces the full set of permissions denied to a Coordinator, on top of the permissions their role already grants.
+
+Access rule: the caller must hold `write.employee_permission` and a matching `write.employee.*` scope; a local caller may only target an employee of their own site. The target must be a Coordinator and must not be the caller themselves. Each submitted permission must exist, must belong to the Coordinator role's permissions, and must not be `write.attendance.local` (never deniable).
+
+Request body:
+| Field                 | Type            | Required | Notes |
+|-----------------------|-----------------|----------|-------|
+| `denied_permissions`  | array of string | yes      | Permission names to deny. May be empty (clears all denies) or contain duplicates. |
+
+Responses:
+- 200 `data`: `{ "permissions": { "write.attendance.local": true, "write.incident.local": false, ... } }`. One entry per permission the Coordinator role grants; `true` when still held, `false` when denied.
+- 400 `INVALID_REQUEST`: malformed body, `employee_id` is not an integer, the target is not a Coordinator, the caller targets themselves, an unknown permission name, a permission outside the Coordinator role's permissions, or `write.attendance.local` submitted.
+- 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
+- 403 `FORBIDDEN`: the caller lacks `write.employee_permission` or `write.employee.*`, or a local caller targets another site.
+- 404 `NOT_FOUND`: the employee does not exist or is terminated.
 
 ### GET - Own schedule
 `GET /employee/me/schedule`. Requires authentication. Returns the caller's schedule.

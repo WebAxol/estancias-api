@@ -1,0 +1,761 @@
+{
+  "pbtResults": {
+    "6.2 Write property test for effective permissions at login": {
+      "status": "passed",
+      "lastRunTimestamp": 1796335478072
+    },
+    "7.4 Write property test: denied sets for a page are loaded with exactly one query": {
+      "status": "passed",
+      "lastRunTimestamp": 1796335915440
+    },
+    "9.5 Write property test: replacing with the current set is a no-op": {
+      "status": "passed",
+      "lastRunTimestamp": 1796335978734
+    },
+    "9.9 Write property test: an override touches only its target": {
+      "status": "passed",
+      "lastRunTimestamp": 1796336467038
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `db/migrations/018-employee-permission-overrides.sql`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334644727
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334656293
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334963354
+      }
+    ],
+    "2.1 Create `src/domain/models/permission_map.py` with the `PermissionMap = dict[str, bool]` type alias": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334644820
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334657623
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334964426
+      }
+    ],
+    "2.2 Create `src/domain/ports/denied_permission_repository.py` with the abstract `DeniedPermissionRepository` (`denied_for`, `denied_for_many`, `replace`) as specified in design.md": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334644871
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334657989
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334965571
+      }
+    ],
+    "2.3 Add `FakeDeniedPermissionRepository` to `tests/fakes.py`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334644957
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334970353
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335100461
+      }
+    ],
+    "3.1 Add `require_permission_read(principal)` and `require_permission_write(principal, target_subsidiary_id)` to `src/domain/policies/access_policy.py`, composing the existing `require` and `require_site`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645009
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334971831
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335096903
+      }
+    ],
+    "3.2 Write property test for the two new gates": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645044
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335105983
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335302862
+      }
+    ],
+    "4.1 Create `src/infrastructure/repository/postgres_denied_permission_repository.py` implementing `denied_for`, `denied_for_many` (single query, grouped into a dict), and `replace` (read-then-diff, insert/delete `EmployeeDeniedPermission` rows with `RecordMetadata`, write one `EmployeeChange` row of type `PERMISSIONS_OVERRIDDEN`, no-op when the set is unchanged) in one transaction, with `IntegrityError` translation for the new trigger": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645082
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334973678
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335099367
+      }
+    ],
+    "4.2 Add the `check_violation` message fragment for `check_employee_denied_permission()` to `pg_errors.py`'s `_TRIGGER_MESSAGES`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645227
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334974725
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335101526
+      }
+    ],
+    "5. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645306
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796337132654
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796337174920
+      }
+    ],
+    "6.1 Add a `denied_permissions: DeniedPermissionRepository` constructor argument to `src/application/session/login/login_usecase.py`; compute `permissions = role_permissions - denied_permissions.denied_for(employee.id)` and use `permissions` for both `TokenClaims.permissions` and `Profile.permissions`; let any exception from `denied_for` propagate uncaught": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645363
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335107839
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335309118
+      }
+    ],
+    "6.2 Write property test for effective permissions at login": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645416
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335313107
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335656307
+      }
+    ],
+    "6.3 Write unit test: `denied_for` raising during login propagates and does not fall back or issue a token": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645482
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335314730
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335657728
+      }
+    ],
+    "7.1 Add `with_permissions: bool = False` to `src/application/employee/list/list_command.py`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645526
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335108823
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335303803
+      }
+    ],
+    "7.2 Add `EmployeeListResult` (`page: PageResult[EmployeeView]`, `permissions: dict[int, PermissionMap | None]`) to a suitable domain/application module and change `ListEmployeesUseCase.execute`'s return type to it in `src/application/employee/list/list_usecase.py`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645577
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335316051
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335652237
+      }
+    ],
+    "7.3 Write property test: turning `withPermissions` on never changes which employees are returned": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645649
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335663671
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335839990
+      }
+    ],
+    "7.4 Write property test: denied sets for a page are loaded with exactly one query": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645772
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335664784
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335990804
+      }
+    ],
+    "7.5 Write unit tests for the `withPermissions` access gates": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645850
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335665823
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335841022
+      }
+    ],
+    "8. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645909
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796337178290
+      }
+    ],
+    "9.1 Create `src/application/employee/permission/override/override_command.py` with the frozen `OverrideDeniedPermissionsCommand` dataclass (`principal`, `target_employee_id`, `denied_permissions: list[str]`)": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334645962
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335110283
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335307018
+      }
+    ],
+    "9.2 Add the four new `ApplicationError` subclasses (`TargetRoleNotSupportedError`, `UnknownPermissionError`, `PermissionNotDeniableError`, `SelfPermissionChangeError`, each extending `InvalidCommandError`) to `src/application/errors.py`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646027
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335111722
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335305820
+      }
+    ],
+    "9.3 Create `src/application/employee/permission/override/override_usecase.py` implementing `OverrideDeniedPermissionsUseCase.execute`, validating in order: caller authorization via `require_permission_write` without the subsidiary check (6.1, 6.2), target existence/active status (6.7, 6.8), site match once target is known (6.3, 6.4, 6.5, 6.6, 6.10), target role is Coordinator and caller is not the target (7.1, 7.5), submitted permission names exist/belong to the Coordinator baseline/exclude `write.attendance.local` (7.2, 7.3, 7.4), deduplicate (7.9), then call `denied_permissions.replace(...)` and return the resulting `PermissionMap` (5.5)": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646097
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335318649
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335655680
+      }
+    ],
+    "9.4 Write property test: override replacement is a round trip": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646145
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335668501
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335843014
+      }
+    ],
+    "9.5 Write property test: replacing with the current set is a no-op": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646201
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335856905
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335989721
+      }
+    ],
+    "9.6 Write property test: newly created denies are audited to the caller": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646244
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335996559
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336074232
+      }
+    ],
+    "9.7 Write property test: invalid submissions are rejected and change nothing": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646271
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336081051
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336200459
+      }
+    ],
+    "9.8 Write property test: only the earliest failing check is ever reported": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646315
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336203956
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336348189
+      }
+    ],
+    "9.9 Write property test: an override touches only its target": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646358
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336351979
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336478215
+      }
+    ],
+    "9.10 Write unit tests for `OverrideDeniedPermissionsUseCase` fixed scenarios": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646395
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335856276
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335991736
+      }
+    ],
+    "10. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646442
+      }
+    ],
+    "11.1 Write property test for truncated-second comparison": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646482
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335319660
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335658347
+      }
+    ],
+    "12.1 Add `PUT /employee/{employee_id}/permissions` to `src/infrastructure/routes/employee.py` guarded by `x-permission: write.employee_permission`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646513
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335667453
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335842142
+      }
+    ],
+    "12.2 Add the controller method in `src/infrastructure/controllers/employee_http.py` (or the employee controller module) that parses `{\"denied_permissions\": [...]}`, builds `OverrideDeniedPermissionsCommand`, calls the use case, and renders the success envelope (`{\"permissions\": {...}}`) and the error table from design.md via `_ERROR_MAP`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646574
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336483737
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336584960
+      }
+    ],
+    "12.3 Add the optional `withPermissions` query parameter to the `GET /employee` route/controller, wiring it into `ListEmployeesCommand.with_permissions` and rendering `permissions` per entry from `EmployeeListResult.permissions`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646641
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336589494
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336727003
+      }
+    ],
+    "12.4 Change `_parse_bool` in `employee_http.py` to raise `InvalidCommandError` for any value other than `None`, `\"true\"`, `\"false\"`, instead of silently defaulting": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646714
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336731736
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336788406
+      }
+    ],
+    "12.5 Write controller/route unit tests for the `withPermissions` query parameter (absent, `\"true\"`, `\"false\"`, invalid string) mirroring `tests/infrastructure/http/test_http_common.py`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646762
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336793193
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336905831
+      }
+    ],
+    "12.6 Write controller/route unit tests for the override endpoint success response and each error case (access denied, not found, validation error, authentication error)": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646813
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336794294
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336979504
+      }
+    ],
+    "13.1 In `src/main.py`, instantiate `PostgresDeniedPermissionRepository`, instantiate `OverrideDeniedPermissionsUseCase(employees, roles, denied_permissions)`, inject `denied_permissions` into `LoginUseCase` and `ListEmployeesUseCase`, and pass the override use case into the employee controller": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646858
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336795748
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336904764
+      }
+    ],
+    "14. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646902
+      }
+    ],
+    "15.1 Update `docs/RBAC.md`: add both new permissions to the permission catalogue, use case mapping, and role assignment matrix sections; add the no-scope/additional-gate note; add subsections for the Deny_Override, the Effective_Permissions rule, the Non_Deniable_Permission (`write.attendance.local`), and session invalidation after an override including the one-second truncation and same-second non-invalidation note": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334646971
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336985315
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796337118698
+      }
+    ],
+    "15.2 Update `docs/API.v1.md`: document the `withPermissions` query parameter (type, default `false`), the `permissions` field of each employee entry, and the new \"PUT - Override permissions\" subsection with request body, success response, and one error entry for access denied, not found, validation error, and authentication error": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334647043
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336986177
+      },
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796337120125
+      }
+    ],
+    "16. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334647109
+      }
+    ],
+    "1. Write migration 018: table, triggers, enum value, new permissions": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796334963425
+      }
+    ],
+    "2. Add the `PermissionMap` domain model and `DeniedPermissionRepository` port": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335100510
+      }
+    ],
+    "4. Implement `PostgresDeniedPermissionRepository`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335101582
+      }
+    ],
+    "3. Add the two new access-gating helpers to `access_policy.py`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335302938
+      }
+    ],
+    "6. Extend `LoginUseCase` with effective permissions": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335657771
+      }
+    ],
+    "11. Add the token invalidation property test for `AuthenticateUseCase`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335658411
+      }
+    ],
+    "7. Extend `ListEmployeesUseCase` with `withPermissions`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796335990855
+      }
+    ],
+    "9. Implement `OverrideDeniedPermissionsUseCase`": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336478270
+      }
+    ],
+    "13. Wire everything in the composition root": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336904801
+      }
+    ],
+    "12. Add the HTTP route, controller method, and request/response DTOs": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796336979558
+      }
+    ],
+    "15. Update documentation": [
+      {
+        "executionId": "bbb3db90-99c4-4559-a9a4-aa2fd32abdc2",
+        "chatSessionId": "sess_42cc91ab-a9ca-4e67-8da0-d49b9ff44f89",
+        "timestamp": 1796337120225
+      }
+    ]
+  }
+}

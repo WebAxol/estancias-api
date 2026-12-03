@@ -96,3 +96,19 @@ class RoomNameTakenError(ConflictError):
 
 class NoArrivalError(ConflictError):
     """The employee has no arrival registered for the day."""
+
+
+class TargetRoleNotSupportedError(InvalidCommandError):
+    """The target employee of a permission override is not a Coordinator."""
+
+
+class UnknownPermissionError(InvalidCommandError):
+    """A submitted permission name does not exist in the permission catalogue."""
+
+
+class PermissionNotDeniableError(InvalidCommandError):
+    """A submitted permission is outside the Coordinator role's permissions, or is non-deniable."""
+
+
+class SelfPermissionChangeError(InvalidCommandError):
+    """The caller tried to change their own permissions."""

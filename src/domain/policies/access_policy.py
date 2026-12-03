@@ -115,6 +115,30 @@ def require_attendance_target(principal: Principal, target: _HasSiteAndRoom) -> 
         raise _denied()
 
 
+def require_permission_read(principal: Principal) -> None:
+    """Requirement 4.3: the additional read gate for employee permissions.
+
+    Scope-independent: only checks the unscoped read.employee_permission
+    permission. The scope itself still comes from read.employee.local/.global,
+    checked separately by resolve_scope at the call site.
+    """
+    require(principal, "read.employee_permission")
+
+
+def require_permission_write(
+    principal: Principal, target_subsidiary_id: int | None
+) -> None:
+    """Requirement 6.1, 6.2, 6.6: the additional write gate for employee
+    permissions, composed with the existing site rule.
+
+    write.employee_permission gates first; the scope then comes only from
+    write.employee.local/.global via require_site (6.9, 6.10), never from
+    write.employee_permission itself.
+    """
+    require(principal, "write.employee_permission")
+    require_site(principal, "employee", "write", target_subsidiary_id)
+
+
 def require_assignable_role(
     principal: Principal, role_name: RoleName, target_subsidiary_id: int | None
 ) -> None:

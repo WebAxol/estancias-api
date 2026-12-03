@@ -71,3 +71,108 @@ def test_coordinator_room_confinement(own, req_site, own_room, req_room, with_gl
         return
     assert scope.room_id == own_room
     assert scope.room_id is not None
+
+
+# --- coordinator-permission-overrides: Property 2 --------------------------
+#
+# "The two new permissions never substitute for the matching scope
+# permission": for both the read gate and the write gate, the gated
+# operation succeeds only when the principal holds the additional
+# permission (read.employee_permission / write.employee_permission) AND
+# holds at least one matching scope permission (read/write.employee.local
+# or .global, with the local one additionally requiring the target's
+# subsidiary to match the caller's); holding only one of the two always
+# denies.
+
+_read_gate_permissions = st.sets(
+    st.sampled_from(
+        ["read.employee_permission", "read.employee.local", "read.employee.global"]
+    )
+)
+_write_gate_permissions = st.sets(
+    st.sampled_from(
+        ["write.employee_permission", "write.employee.local", "write.employee.global"]
+    )
+)
+
+
+def _read_gate_succeeds(principal, target_subsidiary_id) -> bool:
+    try:
+        policy.require_permission_read(principal)
+        policy.resolve_scope(principal, "employee", target_subsidiary_id, "read")
+        return True
+    except AccessDeniedError:
+        return False
+
+
+def _write_gate_succeeds(principal, target_subsidiary_id) -> bool:
+    try:
+        policy.require_permission_write(principal, target_subsidiary_id)
+        return True
+    except AccessDeniedError:
+        return False
+
+
+@given(roles, _read_gate_permissions, own_site, site)
+def test_read_gate_requires_both_additional_and_scope_permission(
+    role, permissions, own, target
+):
+    """**Validates: Requirements 2.6, 4.3, 4.4, 4.5**"""
+    principal = make_principal(role, permissions, subsidiary_id=own)
+    has_additional = "read.employee_permission" in permissions
+    has_global = "read.employee.global" in permissions
+    has_local = "read.employee.local" in permissions and (
+        target is None or target == own
+    )
+    expected = has_additional and (has_global or has_local)
+    assert _read_gate_succeeds(principal, target) == expected
+
+
+@given(roles, _write_gate_permissions, own_site, site)
+def test_write_gate_requires_both_additional_and_scope_permission(
+    role, permissions, own, target
+):
+    """**Validates: Requirements 2.6, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6**"""
+    principal = make_principal(role, permissions, subsidiary_id=own)
+    has_additional = "write.employee_permission" in permissions
+    has_global = "write.employee.global" in permissions
+    has_local = (
+        "write.employee.local" in permissions
+        and own is not None
+        and target == own
+    )
+    expected = has_additional and (has_global or has_local)
+    assert _write_gate_succeeds(principal, target) == expected
+
+
+@given(roles, own_site, site)
+def test_additional_permission_alone_never_suffices(role, own, target):
+    """Holding only the additional permission always denies both gates.
+
+    **Validates: Requirements 2.6, 6.1, 6.2**
+    """
+    read_principal = make_principal(
+        role, {"read.employee_permission"}, subsidiary_id=own
+    )
+    write_principal = make_principal(
+        role, {"write.employee_permission"}, subsidiary_id=own
+    )
+    assert _read_gate_succeeds(read_principal, target) is False
+    assert _write_gate_succeeds(write_principal, target) is False
+
+
+@given(roles, own_site, site, st.sampled_from(["local", "global"]))
+def test_scope_permission_alone_never_suffices(role, own, target, scope_kind):
+    """Holding only a scope permission (no additional permission) always
+    denies both gates, regardless of how the scope would otherwise resolve.
+
+    **Validates: Requirements 2.6, 6.1, 6.2**
+    """
+    read_principal = make_principal(
+        role, {f"read.employee.{scope_kind}"}, subsidiary_id=own
+    )
+    write_principal = make_principal(
+        role, {f"write.employee.{scope_kind}"}, subsidiary_id=own
+    )
+    assert _read_gate_succeeds(read_principal, target) is False
+    assert _write_gate_succeeds(write_principal, target) is False
