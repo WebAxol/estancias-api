@@ -3,6 +3,10 @@ from psycopg_pool import ConnectionPool
 from src.domain.models.incident_view import IncidentFilter, IncidentView
 from src.domain.models.paging import Page, PageResult
 from src.domain.ports.incident_query import IncidentQuery
+from src.infrastructure.repository.postgres_employee_repository import (
+    EMPLOYEE_COLUMNS,
+    to_employee_view,
+)
 from src.infrastructure.repository.postgres_incident_repository import (
     INCIDENT_COLUMNS,
     N_INCIDENT_COLUMNS,
@@ -42,6 +46,14 @@ _LIST = f"""
 """
 
 
+_EMPLOYEES = f"""
+    SELECT {EMPLOYEE_COLUMNS}, r.name, ra.alias, pt.name
+    FROM Employee e
+    JOIN Role r ON r.id = e.roleId
+    JOIN PersonnelType pt ON pt.id = e.personnel_type_id
+    LEFT JOIN RoleAlias ra ON ra.subsidiary_id = e.subsidiary_id AND ra.role_id = e.roleId
+    WHERE e.id = ANY(%s)
+"""
 def _twice(value):
     return (value, value)
 
@@ -63,15 +75,25 @@ class PostgresIncidentQuery(IncidentQuery):
         )
         with self._pool.connection() as conn:
             rows = conn.execute(_LIST, params).fetchall()
-        total = rows[0][0]
-        n = N_INCIDENT_COLUMNS
+            total = rows[0][0]
+            n = N_INCIDENT_COLUMNS
+            page_rows = [r for r in rows if r[1] is not None]
+            incidents = [to_incident(r[1:1 + n]) for r in page_rows]
+            ids = sorted({i for inc in incidents for i in inc.employee_ids})
+            people = {}
+            if ids:
+                for er in conn.execute(_EMPLOYEES, (ids,)).fetchall():
+                    view = to_employee_view(er)
+                    people[view.employee.id] = view
         items = tuple(
             IncidentView(
-                incident=to_incident(r[1:1 + n]),
+                incident=inc,
                 incident_type_name=r[1 + n],
                 registered_by_name=r[2 + n],
+                employees=tuple(
+                    people[i] for i in inc.employee_ids if i in people
+                ),
             )
-            for r in rows
-            if r[1] is not None
+            for inc, r in zip(incidents, page_rows)
         )
         return PageResult(items=items, total=total, page=page)

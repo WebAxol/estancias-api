@@ -17,6 +17,7 @@ from src.infrastructure.controllers.attendance_http import (
     _parse_occurred_at,
 )
 from src.infrastructure.controllers.employee_http import (
+    _view_to_dict as _employee_view_to_dict,
     _parse_int_with_default,
     _parse_optional_int,
 )
@@ -39,9 +40,11 @@ def _incident_to_dict(incident: Incident) -> dict[str, Any]:
 
 def _view_to_dict(view: IncidentView) -> dict[str, Any]:
     data = _incident_to_dict(view.incident)
+    del data["employee_ids"]
     data.update(
         incident_type_name=view.incident_type_name,
         registered_by_name=view.registered_by_name,
+        employees=[_employee_view_to_dict(e) for e in view.employees],
     )
     return data
 
