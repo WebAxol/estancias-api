@@ -5,7 +5,7 @@ from src.domain.models.access import Scope
 from src.domain.models.attendance_view import (
     AttendanceHistoryFilter,
     AttendanceView,
-    RoomSheet,
+    EmployeeSheetRow,
 )
 from src.domain.models.coverage import SiteCoverage
 from src.domain.models.paging import Page, PageResult
@@ -15,12 +15,11 @@ class AttendanceQuery(ABC):
     """Read models for attendance lists. Each method answers with one database statement."""
 
     @abstractmethod
-    def day_sheet(self, scope: Scope, work_date: date | None) -> list[RoomSheet]:
-        """Return the rooms inside the scope ordered by id, each with its active employees,
-        their entries on `work_date` and its coverage.
-
-        When `work_date` is None, each site uses today in its own time zone.
-        Room 0 (Null) and site 0 are never returned.
+    def day_sheet(self, scope: Scope, work_date: date | None) -> list[EmployeeSheetRow]:
+        """Return the active employees inside the scope ordered by id, each with their
+        entries on `work_date`, as one flat list.
+        When `work_date` is None, each employee's site uses today in its own time zone.
+        Employees without a room (room 0) or site (site 0) are never returned.
         """
 
     @abstractmethod

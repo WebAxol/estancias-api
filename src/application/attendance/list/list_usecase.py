@@ -1,6 +1,6 @@
 from src.application.attendance.list.list_command import ListAttendanceCommand
 from src.application.errors import RoomNotFoundError, SubsidiaryNotFoundError
-from src.domain.models.attendance_view import RoomSheet
+from src.domain.models.attendance_view import EmployeeSheetRow
 from src.domain.policies.access_policy import attendance_scope
 from src.domain.ports.attendance_query import AttendanceQuery
 from src.domain.ports.subsidiary_repository import SubsidiaryRepository
@@ -13,8 +13,8 @@ class ListAttendanceUseCase:
         self._attendances = attendances
         self._subsidiaries = subsidiaries
 
-    def execute(self, command: ListAttendanceCommand) -> list[RoomSheet]:
-        """Return one sheet per room inside the caller's scope, with coverage.
+    def execute(self, command: ListAttendanceCommand) -> list[EmployeeSheetRow]:
+        """Return the active employees inside the caller's scope with their entries.
 
         A Coordinator sees only their own room, a Manager the rooms of their
         site (optionally one room) and a Director any site or room. Raises

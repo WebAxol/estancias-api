@@ -7,19 +7,12 @@ from src.application.attendance.list.list_usecase import ListAttendanceUseCase
 from src.application.errors import RoomNotFoundError, SubsidiaryNotFoundError
 from src.domain.errors import AccessDeniedError
 from src.domain.models.access import Scope
-from src.domain.models.attendance_view import RoomSheet
-from src.domain.models.coverage import RoomCoverage
+from src.domain.models.attendance_view import EmployeeSheetRow
 from src.domain.models.role_name import RoleName
-from src.domain.models.subsidiary import Room
 from tests.fakes import FakeAttendanceQuery, FakeSubsidiaryRepository, make_principal
 
 DAY = date(2025, 1, 1)
-SHEET = RoomSheet(
-    room=Room(1, 1, "R1", 2),
-    work_date=DAY,
-    employees=(),
-    coverage=RoomCoverage(required=2, assigned=2, absent=0, present=2),
-)
+SHEET = EmployeeSheetRow(employee=None, attendances=())
 
 
 def build():

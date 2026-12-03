@@ -3,9 +3,7 @@ from datetime import date
 
 from src.domain.models.access import Scope
 from src.domain.models.attendance_entry import AttendanceEntry, AttendanceStatus
-from src.domain.models.coverage import RoomCoverage
 from src.domain.models.employee_view import EmployeeView
-from src.domain.models.subsidiary import Room
 
 
 @dataclass(frozen=True)
@@ -35,17 +33,7 @@ class AttendanceHistoryFilter:
 
 @dataclass(frozen=True)
 class EmployeeSheetRow:
-    """An active employee of a room with that work date's entries (empty when none)."""
+    """An active employee with that work date's entries (empty when none)."""
 
     employee: EmployeeView
     attendances: tuple[AttendanceEntry, ...]
-
-
-@dataclass(frozen=True)
-class RoomSheet:
-    """One room of the attendance list: its employees, entries and staffing."""
-
-    room: Room
-    work_date: date
-    employees: tuple[EmployeeSheetRow, ...]
-    coverage: RoomCoverage
