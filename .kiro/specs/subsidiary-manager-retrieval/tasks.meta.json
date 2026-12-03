@@ -91,6 +91,42 @@
         "chatSessionId": "sess_0c1b1958-304d-41eb-a2c3-bd3d73be4cf6",
         "timestamp": 1796272895069
       }
+    ],
+    "5.1 Update controller serialization": [
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272967414
+      },
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272999790
+      }
+    ],
+    "5.2 Wire the adapter in `src/main.py`": [
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272967469
+      },
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796273000565
+      }
+    ],
+    "5.3 Update `docs/API.v1.md`": [
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796272967893
+      },
+      {
+        "executionId": "068a9cf0-e6ce-4b8b-96d3-fe9c65bb52c5",
+        "chatSessionId": "sess_b0ebbedf-ea25-4aa0-a53c-3f3fdaee15ee",
+        "timestamp": 1796273001115
+      }
     ]
   }
 }

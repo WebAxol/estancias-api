@@ -74,33 +74,33 @@ Paths under `src/`, `tests/` and `docs/` are relative to the `api/` repository. 
 - [ ] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Serialize, wire and document
-  - [ ] 5.1 Update controller serialization
+- [~] 5. Serialize, wire and document
+  - [x] 5.1 Update controller serialization
     - In `src/infrastructure/controllers/subsidiary_http.py`, add `_manager_to_dict` and include `"manager"` in `_subsidiary_to_dict`
     - Leave `list()` and `get()` unchanged, since both use `_subsidiary_to_dict`
     - _Requirements: 4.1, 4.2, 4.3, 5.1_
 
-  - [ ] 5.2 Wire the adapter in `src/main.py`
+  - [x] 5.2 Wire the adapter in `src/main.py`
     - Create `PostgresManagerQuery(pool)` with the existing pool and pass it to `ListSubsidiariesUseCase` and `GetSubsidiaryUseCase`
     - _Requirements: 5.4_
 
-  - [ ] 5.3 Update `docs/API.v1.md`
+  - [x] 5.3 Update `docs/API.v1.md`
     - In the "Subsidiary and room" section, add `manager` to the Subsidiary JSON example and describe it as `{ "id", "name", "email" }` or `null`
     - State the selection rule (active employee with role Manager in the site, lowest id) and that `manager` is `null` when none qualifies
     - Note the field applies to both `GET /subsidiary` and `GET /subsidiary/me`
     - _Requirements: 4.4_
 
-  - [ ]* 5.4 Write unit tests for controller serialization
+  - [ ] 5.4 Write unit tests for controller serialization
     - Extend `tests/infrastructure/http/test_subsidiary_dto.py`: `manager` present as an object with `id`, `name`, `email`, and as `null`, in both the list and the get response
     - _Requirements: 4.1, 4.2, 4.3_
 
-  - [ ]* 5.5 Write property test for manager serialization
+  - [ ] 5.5 Write property test for manager serialization
     - **Property 3: Manager serialization round-trips the summary fields**
     - Generate `Subsidiary` values with `manager=None` or a `ManagerSummary`; assert the dict output
     - Tag with `Feature: subsidiary-manager-retrieval, Property 3`; at least 100 iterations
     - **Validates: Requirements 4.1, 4.2**
 
-  - [ ]* 5.6 Write property test for preserved subsidiary fields
+  - [ ] 5.6 Write property test for preserved subsidiary fields
     - **Property 4: Existing subsidiary fields are preserved**
     - Assert `id`, `name`, `timezone`, `latitude`, `longitude` and `direction` in the output equal the input, for any `manager` value
     - Tag with `Feature: subsidiary-manager-retrieval, Property 4`; at least 100 iterations

@@ -132,6 +132,7 @@ from src.infrastructure.routes.metrics import build_metrics_router
 from src.infrastructure.repository.postgres_login_attempt_repository import (
     PostgresLoginAttemptRepository,
 )
+from src.infrastructure.repository.postgres_manager_query import PostgresManagerQuery
 from src.infrastructure.repository.postgres_report_query import PostgresReportQuery
 from src.infrastructure.repository.postgres_role_repository import PostgresRoleRepository
 from src.infrastructure.repository.postgres_subsidiary_repository import (
@@ -304,9 +305,10 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         authenticator,
     )
 
+    manager_query = PostgresManagerQuery(pool)
     subsidiary_controller = SubsidiaryController(
-        ListSubsidiariesUseCase(subsidiaries),
-        GetSubsidiaryUseCase(subsidiaries),
+        ListSubsidiariesUseCase(subsidiaries, manager_query),
+        GetSubsidiaryUseCase(subsidiaries, manager_query),
         ListRoomsUseCase(subsidiaries),
         CreateRoomUseCase(subsidiaries),
         UpdateRoomUseCase(subsidiaries),
