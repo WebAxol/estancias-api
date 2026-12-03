@@ -44,6 +44,10 @@ The feature applies only to employees with role id 2 (Coordinator). Other roles 
 - **Access_Policy**: The pure domain functions that decide authorization and raise the uniform "access denied" error.
 - **Deny_Override_Store**: The PostgreSQL table that holds Deny_Override records.
 - **RBAC_Document**: The file docs/RBAC.md, the source of truth for permission names.
+- **Permission_Title**: A non-null, short, human-readable Spanish label stored in the new `title` column of the Permission table. Static catalogue metadata, distinct from the permission's `name`.
+- **Permission_Description**: A non-null, longer Spanish explanation stored in the new `description` column of the Permission table. Static catalogue metadata, distinct from Permission_Title.
+- **Overridable**: A non-null boolean column added to the RolePermission table, default false. Overridable is a property of one (role, permission) pairing, never of a Permission row by itself: the same permission can be Overridable for one role's RolePermission row and not Overridable for another role's RolePermission row of the same permission.
+- **Overridable_Coordinator_Permission**: A permission whose Coordinator-role RolePermission row has Overridable set to true. Requirement 11 names exactly four: `read.attendance.local`, `write.attendance.local`, `write.incident.local`, `write.capacitation.local`.
 
 ## Requirements
 
@@ -188,6 +192,72 @@ The feature applies only to employees with role id 2 (Coordinator). Other roles 
 
 1. THE Permission_API SHALL keep the existing permissions, role assignments and token claims unchanged, except for two changes: the addition of `read.employee_permission` and `write.employee_permission` to the Manager and Director roles, and the omission of denied permissions from the token of a Coordinator with a Deny_Override.
 2. WHEN an employee has no Deny_Override, THE Permission_API SHALL return the same response body, response status and error outcome for the employee list, login and authentication as before this feature, apart from the two added permissions in the tokens and login profiles of Managers and Directors.
-3. THE Permission_API SHALL keep `write.attendance.local` in the token of every Coordinator, including a Coordinator whose submitted Denied_Set was rejected by the Override_Use_Case because it contained `write.attendance.local`.
+3. THE Permission_API SHALL treat `write.attendance.local` like any other Overridable_Coordinator_Permission: WHEN the Denied_Set of a Coordinator contains `write.attendance.local`, THE Permission_API SHALL omit `write.attendance.local` from that Coordinator's token at the next login, the same as any other permission subtracted per Requirement 3, and SHALL NOT treat `write.attendance.local` as exempt from omission. (Superseded by Requirement 12 Acceptance Criterion 6; see Amendment below.)
 4. THE Permission_API SHALL instantiate the Deny_Override_Store port and the Override_Use_Case in the application composition root, and SHALL inject the Deny_Override_Store port into the Login_Use_Case and the List_Employees_Use_Case.
 5. THE Permission_API SHALL document in the API documentation the `withPermissions` query parameter (type, default false), the `permissions` field of each employee entry (object of permission name to boolean, or null), and the override endpoint with its request body, success response and one error entry for each of these cases: access denied, employee not found, validation error and authentication error.
+
+## Amendment: Permission catalogue metadata and per-role overridability
+
+The requirements below amend this spec with a confirmed domain rule. They add two independent pieces of data to the permission catalogue and change how the Override_Use_Case decides which permissions a Coordinator's Deny_Override may name. Requirements 1-9 above remain unchanged; where an amendment requirement narrows or replaces behavior stated above (Requirement 7 Acceptance Criterion 4, Requirement 9 Acceptance Criterion 3, and the Non_Deniable_Permission term), Requirement 12 states the supersession explicitly.
+
+Two data points are added, deliberately placed on two different tables because they answer two different questions:
+
+- `title` and `description` (Permission_Title, Permission_Description) are static catalogue metadata: "what is this permission called and what does it mean", true for the permission regardless of which role holds it. They belong on Permission.
+- `overridable` (Overridable) answers "can this permission be put in a Deny_Override for this particular role's grant of it", which can differ by role even for the same permission. It belongs on RolePermission, not on Permission, because the same permission could in principle be overridable for one role and not another.
+
+The Override_Use_Case's current read of a role's permissions (`RoleRepository.permissions_for`) returns permission names only, with no overridable flag. Exposing Overridable per (role, permission) pair requires a port or query change; Requirement 12 states the need, and design.md details the exact port shape.
+
+### Requirement 10: Permission catalogue metadata (title, description)
+
+**User Story:** As a Foundation administrator, I want each permission to carry a short Spanish title and a longer Spanish description, so that admin tools and the mobile app can show human-readable labels instead of raw permission strings like `write.attendance.local`.
+
+#### Acceptance Criteria
+
+1. THE Permission table SHALL gain two non-null text columns, `title` and `description`, holding Spanish text for every row.
+2. THE Permission_API SHALL define `title` as a short, human-readable Spanish label of a permission, distinct from the permission's `name` column.
+3. THE Permission_API SHALL define `description` as a longer Spanish explanation of what the permission allows, distinct from `title`.
+4. WHEN a migration adds the `title` and `description` columns, THE migration SHALL backfill both columns for every existing Permission row, so that no row holds a null value in either column after the migration completes.
+5. THE Permission_API SHALL keep `title` and `description` independent of the Overridable flag defined in Requirement 11: adding or changing these two columns SHALL NOT change the Overridable value of any RolePermission row.
+6. THE RBAC_Document SHALL list the Permission_Title and Permission_Description of each permission in the permission catalogue (section 4), alongside the existing name and English description.
+
+### Requirement 11: Per-role overridability (RolePermission.overridable)
+
+**User Story:** As a Manager, I want overridability recorded per role's grant of a permission, so that the same permission can be deniable for the Coordinator role without that fact being tied to the permission itself or to any other role that might hold it.
+
+#### Acceptance Criteria
+
+1. THE RolePermission table SHALL gain a non-null boolean column `overridable`, with a default value of false.
+2. THE Permission_API SHALL treat Overridable as a property of the (role, permission) pairing stored in one RolePermission row, and SHALL NOT read or write Overridable as a property of the Permission row itself.
+3. WHEN a migration adds the `overridable` column, THE migration SHALL set `overridable = false` for every existing RolePermission row, and THEN SHALL set `overridable = true` for exactly four RolePermission rows: the Coordinator role's rows for `read.attendance.local`, `write.attendance.local`, `write.incident.local` and `write.capacitation.local`.
+4. THE Permission_API SHALL leave `overridable = false` for every RolePermission row of every role other than Coordinator, and for every Coordinator RolePermission row other than the four named in Acceptance Criterion 3.
+5. THE Permission_API SHALL expose, through a port associated with the RoleRepository, the Overridable flag for each permission of a role, so that a caller of the port can determine, for a given role id and permission name, whether that (role, permission) pairing is overridable.
+6. IF the role of an employee changes, THEN THE Permission_API SHALL determine Overridable from the RolePermission rows of the employee's new role, never from the previous role's rows.
+7. THE RBAC_Document SHALL document Overridable as a RolePermission-level flag, name the four Overridable Coordinator permissions of Acceptance Criterion 3, and state that Overridable is independent of the Permission_Title/Permission_Description catalogue metadata of Requirement 10.
+
+### Requirement 12: Override use case driven by per-role overridability
+
+**User Story:** As a maintainer, I want the Override_Use_Case to decide which submitted permissions are deniable by reading the Overridable flag of the Target's role instead of a hardcoded permission name, so that the deniable set can change through a data migration instead of a code change.
+
+#### Acceptance Criteria
+
+1. THE Override_Use_Case SHALL determine whether a submitted permission name is deniable for the Target's role by reading the Overridable flag of that role's RolePermission row for the permission, and SHALL NOT hardcode any permission name as excluded or included.
+2. IF a submitted permission name is in the Role_Permissions of the Target's role but the RolePermission row of that role and permission has `overridable = false`, THEN THE Override_Use_Case SHALL reject the request with the same error used today for a non-deniable permission, identifying each such permission name, and SHALL NOT change any Deny_Override record of the Target.
+3. THE Permission_API SHALL add a new pure domain policy function, in `src/domain/policies/access_policy.py` or a new policy module following existing conventions, that takes a role id and a set of permission names and returns the subset whose RolePermission row for that role is not overridable.
+4. WHEN every submitted permission name has `overridable = true` on the Target's role's RolePermission row, THE Override_Use_Case SHALL proceed to the remaining checks of Requirement 7 and SHALL NOT reject the request on deniability grounds.
+5. THE Override_Use_Case SHALL apply the overridability check of this requirement after confirming each submitted permission is in the Role_Permissions of the Target's role (Requirement 7 Acceptance Criterion 3), and before replacing the Denied_Set.
+6. THIS requirement supersedes Requirement 7 Acceptance Criterion 4, Requirement 9 Acceptance Criterion 3, and the Non_Deniable_Permission glossary term. For the Coordinator role, the deniable set SHALL be exactly the four Overridable_Coordinator_Permission values of Requirement 11 Acceptance Criterion 3 (`read.attendance.local`, `write.attendance.local`, `write.incident.local`, `write.capacitation.local`). This SHALL include `write.attendance.local` as deniable and SHALL exclude every other Coordinator permission (including `read.employee.local`, `read.incident.local`, `read.capacitation.local`, `write.employee_capacitation.local` and `read.employee_capacitation.local`), reversing the permission set used by the previous hardcoded rule. Consequently, Requirement 9 Acceptance Criterion 3 no longer applies as originally written: `write.attendance.local` is no longer kept in the token unconditionally, and is omitted from a Coordinator's token whenever it is in that Coordinator's Denied_Set, exactly like every other Overridable_Coordinator_Permission.
+7. THE Permission_API SHALL keep using the error raised today for a non-deniable permission for the case of Acceptance Criterion 2 of this requirement, whether that error keeps its current name (`PermissionNotDeniableError`) or is renamed for clarity, so that every rejection for lack of Overridable continues to raise one uniform error type.
+8. THE Permission_API SHALL remove the hardcoded comparison against `write.attendance.local` from the Override_Use_Case, so that no permission name literal remains in the deniability check.
+
+### Requirement 13: Migration for catalogue and overridability metadata
+
+**User Story:** As a maintainer, I want one dedicated migration that adds the new columns and backfills them, so that the schema change is reproducible, ordered, and consistent with the existing migration history.
+
+#### Acceptance Criteria
+
+1. THE Permission_API SHALL add one new PostgreSQL migration file in `db/migrations`, numbered immediately after `018-employee-permission-overrides.sql`, following the existing naming convention.
+2. THE migration SHALL add the `title` and `description` columns to the Permission table and the `overridable` column to the RolePermission table.
+3. WHEN the migration runs, THE migration SHALL backfill `title` and `description` for every existing Permission row and SHALL set a value of `overridable` for every existing RolePermission row, so that no row is left with a null value in a non-null column after the migration completes.
+4. WHEN the migration runs, THE migration SHALL set `overridable = true` for exactly the four Coordinator RolePermission rows named in Requirement 11 Acceptance Criterion 3, selecting them by joining `Role.name = 'Coordinator'` and `Permission.name` against the four permission names, and SHALL leave every other RolePermission row at `overridable = false`.
+5. THE migration SHALL wrap its column additions and backfill statements in a transaction, consistent with the pattern used by migration `018-employee-permission-overrides.sql`.
+6. IF a permission name among the four named in Requirement 11 Acceptance Criterion 3 does not match any existing Permission row at migration time, THEN THE migration SHALL fail instead of silently skipping that row, so that a catalogue mismatch is caught at migration time rather than at runtime.
