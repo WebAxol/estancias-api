@@ -139,6 +139,18 @@ def require_permission_write(
     require_site(principal, "employee", "write", target_subsidiary_id)
 
 
+def permissions_not_overridable(
+    permission_names: frozenset[str], overridable_permissions: frozenset[str]
+) -> frozenset[str]:
+    """Requirement 12.1, 12.3: the subset of permission_names that is not
+    Overridable. Pure set difference — the caller has already fetched
+    overridable_permissions for the target's specific role_id via
+    RoleRepository.overridable_permissions_for(role_id), the same way
+    require_site takes an already-resolved target_subsidiary_id instead of
+    fetching it itself. Empty result means every submitted name is deniable."""
+    return frozenset(permission_names) - overridable_permissions
+
+
 def require_assignable_role(
     principal: Principal, role_name: RoleName, target_subsidiary_id: int | None
 ) -> None:

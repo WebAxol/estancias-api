@@ -9,10 +9,14 @@ from src.application.errors import (
     UnknownPermissionError,
 )
 from src.domain.errors import AccessDeniedError
-from src.domain.models.access import ALL_PERMISSIONS, Permission
+from src.domain.models.access import ALL_PERMISSIONS
 from src.domain.models.permission_map import PermissionMap
 from src.domain.models.role_name import RoleName
-from src.domain.policies.access_policy import require, require_site
+from src.domain.policies.access_policy import (
+    permissions_not_overridable,
+    require,
+    require_site,
+)
 from src.domain.ports.denied_permission_repository import DeniedPermissionRepository
 from src.domain.ports.employee_repository import EmployeeRepository
 from src.domain.ports.role_repository import RoleRepository
@@ -48,8 +52,9 @@ class OverrideDeniedPermissionsUseCase:
            (7.1, 7.5).
         5. Submitted permission names: each must exist in the permission
            catalogue, belong to the Coordinator role's Role_Permissions, and
-           exclude the Non_Deniable_Permission `write.attendance.local`
-           (7.2, 7.3, 7.4).
+           be Overridable for the target's role, per
+           RoleRepository.overridable_permissions_for (7.2, 7.3, 7.4, 12.1,
+           12.2, 12.4, 12.5, 12.6, 12.7, 12.8).
 
         Duplicates in the submission are treated as one entry (7.9).
         """
@@ -98,9 +103,13 @@ class OverrideDeniedPermissionsUseCase:
                 f"permission(s) not in the Coordinator role: {', '.join(not_in_baseline)}"
             )
 
-        if Permission.WRITE_ATTENDANCE_LOCAL in submitted:
+        overridable = self._roles.overridable_permissions_for(view.employee.role_id)
+        not_overridable = sorted(
+            permissions_not_overridable(frozenset(submitted), overridable)
+        )
+        if not_overridable:
             raise PermissionNotDeniableError(
-                f"{Permission.WRITE_ATTENDANCE_LOCAL} is not deniable"
+                f"permission(s) not overridable: {', '.join(not_overridable)}"
             )
 
         # 6. Deduplicate (7.9) and replace the Denied_Set.

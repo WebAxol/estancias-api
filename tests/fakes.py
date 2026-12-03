@@ -447,6 +447,9 @@ class FakeRoleRepository(RoleRepository):
     def permissions_for(self, role_id: int) -> frozenset[str]:
         role = self.find_by_id(role_id)
         return DEFAULT_PERMISSIONS[role.name] if role else frozenset()
+    def overridable_permissions_for(self, role_id: int) -> frozenset[str]:
+        role = self.find_by_id(role_id)
+        return DEFAULT_OVERRIDABLE_PERMISSIONS[role.name] if role else frozenset()
 class FakeSubsidiaryRepository(SubsidiaryRepository):
     def __init__(self, subsidiaries=(1, 2), rooms=((1, 1), (2, 2)), employees=None) -> None:
         """`subsidiaries` are ids; `rooms` are (room_id, subsidiary_id) pairs.
@@ -654,6 +657,21 @@ DEFAULT_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "write.arco_request.global",
         }
     ),
+}
+
+# Requirements 11.5, 11.6 of the coordinator-permission-overrides spec.
+DEFAULT_OVERRIDABLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
+    RoleName.EMPLOYEE: frozenset(),
+    RoleName.COORDINATOR: frozenset(
+        {
+            "read.attendance.local",
+            "write.attendance.local",
+            "write.incident.local",
+            "write.capacitation.local",
+        }
+    ),
+    RoleName.MANAGER: frozenset(),
+    RoleName.DIRECTOR: frozenset(),
 }
 
 

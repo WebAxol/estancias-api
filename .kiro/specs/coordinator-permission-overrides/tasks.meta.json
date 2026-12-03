@@ -787,6 +787,99 @@
         "chatSessionId": "sess_8432b256-41a1-4dbd-9da5-9b927f371486",
         "timestamp": 1796340576577
       }
+    ],
+    "18.1 Add the abstract method `overridable_permissions_for(role_id: int) -> frozenset[str]` to `RoleRepository` in its domain port module, alongside `permissions_for`, without changing `permissions_for`'s signature or behavior": [
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340713593
+      },
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340795170
+      }
+    ],
+    "18.2 Implement `PostgresRoleRepository.overridable_permissions_for`, querying `RolePermission` joined to `Permission` filtered on `rp.role_id = %s AND rp.overridable`": [
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340823461
+      },
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340923588
+      }
+    ],
+    "18.3 Add a `DEFAULT_OVERRIDABLE_PERMISSIONS` table and `FakeRoleRepository.overridable_permissions_for` to `tests/fakes.py`, keyed by `RoleName`, with the Coordinator entry set to the four names above, leaving `permissions_for` and every existing `FakeRoleRepository()` call site unchanged": [
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340828854
+      },
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340925047
+      }
+    ],
+    "18. Expose per-role overridability through `RoleRepository`": [
+      {
+        "executionId": "e7c71078-734b-4e3b-b33e-7794441a7d31",
+        "chatSessionId": "sess_0d320fdb-5833-4751-a5f3-3b7c816ed5ba",
+        "timestamp": 1796340925090
+      }
+    ],
+    "20.1 Add the pure function `permissions_not_overridable(permission_names: frozenset[str], overridable_permissions: frozenset[str]) -> frozenset[str]` to `src/domain/policies/access_policy.py`, next to `require_permission_write`, returning the set difference with no I/O": [
+      {
+        "executionId": "67d0c47c-1753-4eb0-be85-cc1fe4f6ee0c",
+        "chatSessionId": "sess_4a5952d9-b8b2-465a-8428-3c39adae75dd",
+        "timestamp": 1796340982035
+      },
+      {
+        "executionId": "67d0c47c-1753-4eb0-be85-cc1fe4f6ee0c",
+        "chatSessionId": "sess_4a5952d9-b8b2-465a-8428-3c39adae75dd",
+        "timestamp": 1796341041510
+      }
+    ],
+    "20.2 Write property test for the data-driven deniability rule": [
+      {
+        "executionId": "67d0c47c-1753-4eb0-be85-cc1fe4f6ee0c",
+        "chatSessionId": "sess_4a5952d9-b8b2-465a-8428-3c39adae75dd",
+        "timestamp": 1796341045364
+      },
+      {
+        "executionId": "67d0c47c-1753-4eb0-be85-cc1fe4f6ee0c",
+        "chatSessionId": "sess_4a5952d9-b8b2-465a-8428-3c39adae75dd",
+        "timestamp": 1796341121697
+      }
+    ],
+    "20. Add the data-driven deniability policy and its property test": [
+      {
+        "executionId": "67d0c47c-1753-4eb0-be85-cc1fe4f6ee0c",
+        "chatSessionId": "sess_4a5952d9-b8b2-465a-8428-3c39adae75dd",
+        "timestamp": 1796341121746
+      }
+    ],
+    "21.1 In `src/application/employee/permission/override/override_usecase.py`, replace the literal `write.attendance.local` comparison with `overridable = self._roles.overridable_permissions_for(target.role_id)` followed by `permissions_not_overridable(frozenset(submitted), overridable)`, raising `PermissionNotDeniableError` naming every non-overridable submitted permission when the result is non-empty; keep this check at the same step of the validation order (after the Role_Permissions membership check, before `replace`), so no permission name literal remains in the use case": [
+      {
+        "executionId": "3812a048-2ad2-438f-a93b-91b127debad9",
+        "chatSessionId": "sess_2162f507-3db7-4a05-b56f-d40198624f26",
+        "timestamp": 1796341238940
+      },
+      {
+        "executionId": "3812a048-2ad2-438f-a93b-91b127debad9",
+        "chatSessionId": "sess_2162f507-3db7-4a05-b56f-d40198624f26",
+        "timestamp": 1796341358286
+      }
+    ],
+    "21. Replace the hardcoded `write.attendance.local` check in `OverrideDeniedPermissionsUseCase`": [
+      {
+        "executionId": "3812a048-2ad2-438f-a93b-91b127debad9",
+        "chatSessionId": "sess_2162f507-3db7-4a05-b56f-d40198624f26",
+        "timestamp": 1796341358357
+      }
     ]
   }
 }
