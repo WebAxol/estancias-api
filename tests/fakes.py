@@ -751,13 +751,14 @@ def make_incident(id=1, created_by=10, employee_ids=(11,), incident_type_id=2) -
 class FakeReportQuery(ReportQuery):
     """Returns the rows it is given and records (method, scope, date_from, date_to) of each call."""
 
-    def __init__(self, turnover=(), attendance=(), absences=(), incidents=(), personnel_changes=()) -> None:
+    def __init__(self, turnover=(), attendance=(), absences=(), incidents=(), personnel_changes=(), daily_counts=()) -> None:
         self._rows = {
             "turnover": list(turnover),
             "attendance": list(attendance),
             "absences": list(absences),
             "incidents": list(incidents),
             "personnel_changes": list(personnel_changes),
+            "daily_counts": list(daily_counts),
         }
         self.calls: list[tuple] = []
 
@@ -779,6 +780,8 @@ class FakeReportQuery(ReportQuery):
 
     def personnel_changes(self, scope, date_from, date_to):
         return iter(self._answer("personnel_changes", scope, date_from, date_to))
+    def daily_counts(self, scope, date_from, date_to):
+        return self._answer("daily_counts", scope, date_from, date_to)
 
 
 class FakeDeniedPermissionRepository(DeniedPermissionRepository):

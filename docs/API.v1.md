@@ -46,6 +46,7 @@ Rows each role receives in the main lists:
 | `GET /capacitation/assignment` | 403 | own site | own site | every site |
 | `GET /coordinator` | 403 | 403 | own site | every site |
 | `GET /report/{kind}` | 403 | 403 | own site | every site |
+| `GET /report` | 403 | 403 | own site | every site |
 
 ### Endpoint index
 | Method and path | Permission (`x-permission`) |
@@ -68,6 +69,7 @@ Rows each role receives in the main lists:
 | `GET /coordinator`, `GET /coordinator/{id}/incident` | `read.coordinator.*` |
 | `POST /sync` | per item |
 | `GET /report/{kind}` | `read.report.*` |
+| `GET /report` | `read.report.*` |
 | `POST /capacitation` | `write.capacitation.*` |
 | `GET /capacitation`, `GET /capacitation/{id}` | `read.capacitation.*` |
 | `POST /capacitation/assignment` | `write.employee_capacitation.local` |
@@ -704,6 +706,19 @@ Columns, in this order:
 | `absences`          | `work_date`, `reason`, `employee_id`, `employee_name`, `subsidiary_id`, `subsidiary_name`, `room_id`, `room_name` |
 | `incidents`         | `incident_id`, `occurred_at`, `subsidiary_id`, `subsidiary_name`, `incident_type`, `description`, `employee_id`, `employee_name`, `registered_by_name` (one row per implicated employee) |
 | `personnel-changes` | `change_id`, `effective_date`, `change_type`, `employee_id`, `employee_name`, `from_subsidiary_id`, `from_subsidiary_name`, `to_subsidiary_id`, `to_subsidiary_name`, `from_role`, `to_role`, `changed_by_name`, `changed_at` |
+### GET - General report
+`GET /report` (no `kind`). Requires `read.report.*`, with the same site rules as `GET /report/{kind}`. JSON only.
+Query parameters: `from` and `to` (`YYYY-MM-DD`, both required and included, at most 92 days apart) and `subsidiary_id` (optional, same rules as above).
+Responses:
+- 200 `data`: `{ "days": [Day] }`, one `Day` for every calendar day from `from` to `to` in date order. Days without data are returned with all counts at 0.
+- 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND` (unknown `subsidiary_id`), as above.
+```json
+{ "date": "2025-01-06", "present": 42, "absences": 3, "additions": 1, "departures": 0 }
+```
+- `present`: distinct employees with an `ON_TIME` or `LATE` record whose `work_date` is the day.
+- `absences`: `ABSENT` records whose `work_date` is the day.
+- `additions`: employees whose `hired_at` is the day. `departures`: employees whose `terminated_at` is the day. A reinstated employee (`terminated_at` back to `NULL`) is no longer counted as a departure.
+- Employees are matched to a site by their current site.
 ## Subsidiary and room
 Site 0 (Null) and room 0 (Null) are never returned.
 ```json

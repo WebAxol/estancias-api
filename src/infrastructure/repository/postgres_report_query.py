@@ -7,6 +7,7 @@ from src.domain.models.access import Scope
 from src.domain.models.report import (
     AbsenceReportRow,
     AttendanceReportRow,
+    DailyReportRow,
     IncidentReportRow,
     PersonnelChangeReportRow,
     TurnoverCounts,
@@ -109,6 +110,41 @@ _PERSONNEL_CHANGES = """
 """
 
 
+# Three grouped subqueries, one per source, merged by day. Present counts distinct
+# employees, so a repeated record cannot count one person twice.
+_DAILY_COUNTS = """
+    WITH attendance AS (
+        SELECT a.work_date AS day,
+               count(DISTINCT a.employee_id) FILTER (WHERE a.status IN ('ON_TIME', 'LATE')) AS present,
+               count(*) FILTER (WHERE a.status = 'ABSENT') AS absences
+        FROM AssistanceRecord a
+        JOIN Employee e ON e.id = a.employee_id
+        WHERE a.work_date BETWEEN %(date_from)s AND %(date_to)s
+          AND (%(site)s::int IS NULL OR e.subsidiary_id = %(site)s::int)
+        GROUP BY a.work_date
+    ), hired AS (
+        SELECT e.hired_at AS day, count(*) AS total
+        FROM Employee e
+        WHERE e.hired_at BETWEEN %(date_from)s AND %(date_to)s
+          AND (%(site)s::int IS NULL OR e.subsidiary_id = %(site)s::int)
+        GROUP BY e.hired_at
+    ), terminated AS (
+        SELECT e.terminated_at AS day, count(*) AS total
+        FROM Employee e
+        WHERE e.terminated_at BETWEEN %(date_from)s AND %(date_to)s
+          AND (%(site)s::int IS NULL OR e.subsidiary_id = %(site)s::int)
+        GROUP BY e.terminated_at
+    )
+    SELECT d.day,
+           COALESCE(a.present, 0), COALESCE(a.absences, 0),
+           COALESCE(h.total, 0), COALESCE(t.total, 0)
+    FROM (SELECT day FROM attendance UNION SELECT day FROM hired
+          UNION SELECT day FROM terminated) d
+    LEFT JOIN attendance a ON a.day = d.day
+    LEFT JOIN hired h ON h.day = d.day
+    LEFT JOIN terminated t ON t.day = d.day
+    ORDER BY d.day
+"""
 class PostgresReportQuery(ReportQuery):
     def __init__(self, pool: ConnectionPool) -> None:
         self._pool = pool
@@ -146,6 +182,13 @@ class PostgresReportQuery(ReportQuery):
             "report_personnel_changes", _PERSONNEL_CHANGES, params, PersonnelChangeReportRow
         )
 
+    def daily_counts(
+        self, scope: Scope, date_from: date, date_to: date
+    ) -> list[DailyReportRow]:
+        params = {"date_from": date_from, "date_to": date_to, "site": scope.subsidiary_id}
+        with self._pool.connection() as conn:
+            rows = conn.execute(_DAILY_COUNTS, params).fetchall()
+        return [DailyReportRow(*row) for row in rows]
     def _stream(
         self, name: str, sql: str, params: tuple, build: Callable[..., T]
     ) -> Iterator[T]:

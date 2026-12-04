@@ -6,6 +6,7 @@ from src.domain.models.access import Scope
 from src.domain.models.report import (
     AbsenceReportRow,
     AttendanceReportRow,
+    DailyReportRow,
     IncidentReportRow,
     PersonnelChangeReportRow,
     TurnoverCounts,
@@ -55,3 +56,12 @@ class ReportQuery(ABC):
         """Yield the personnel changes whose effective date is in the range. A change
         belongs to the scope when its origin or destination site is in it, so a
         transfer appears for both sites."""
+
+    @abstractmethod
+    def daily_counts(
+        self, scope: Scope, date_from: date, date_to: date
+    ) -> list[DailyReportRow]:
+        """Return one row per calendar day in the range that has at least one
+        attendance record, hire or termination, ordered by date. Days without data
+        are not returned. A hire or termination belongs to the scope when the
+        employee's current site is in it."""
