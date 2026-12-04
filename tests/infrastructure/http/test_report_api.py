@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from src.application.report.absences.absences_usecase import AbsencesReportUseCase
 from src.application.report.attendance.attendance_usecase import AttendanceReportUseCase
+from src.application.report.general.general_usecase import GeneralReportUseCase
 from src.application.report.incidents.incidents_usecase import IncidentsReportUseCase
 from src.application.report.personnel_changes.personnel_changes_usecase import (
     PersonnelChangesReportUseCase,
@@ -19,6 +20,7 @@ from src.domain.errors import InvalidTokenError
 from src.domain.models.report import (
     AbsenceReportRow,
     AttendanceReportRow,
+    DailyReportRow,
     IncidentReportRow,
     PersonnelChangeReportRow,
     TurnoverCounts,
@@ -69,6 +71,7 @@ def make_client(role=RoleName.MANAGER):
         attendance=[attendance_row()],
         absences=[AbsenceReportRow(date(2025, 1, 7), "sick", 10, "Ana", 1, "S1", 1, "R1")],
         incidents=[IncidentReportRow(1, WHEN, 1, "S1", "Late", None, 10, "Ana", "Bo")],
+        daily_counts=[DailyReportRow(date(2025, 1, 2), 4, 1, 2, 0)],
         personnel_changes=[
             PersonnelChangeReportRow(
                 1, date(2025, 1, 2), "HIRED", 10, "Ana", None, None, 1, "S1",
@@ -89,6 +92,7 @@ def make_client(role=RoleName.MANAGER):
         AbsencesReportUseCase(query, subsidiaries),
         IncidentsReportUseCase(query, subsidiaries),
         PersonnelChangesReportUseCase(query, subsidiaries),
+        GeneralReportUseCase(query, subsidiaries),
         auth,
     )
     app = FastAPI()
@@ -181,3 +185,24 @@ def test_requires_a_token_and_declares_permission():
     assert client.get(f"/report/attendance?{RANGE}").status_code == 401
     spec = client.app.openapi()
     assert spec["paths"]["/report/{kind}"]["get"]["x-permission"] == "read.report.*"
+
+
+def test_general_report_returns_every_day_with_zero_fill():
+    client, _ = make_client()
+    res = client.get("/report?from=2025-01-01&to=2025-01-03", headers=AUTH)
+    assert res.status_code == 200
+    assert res.json()["data"]["days"] == [
+        {"date": "2025-01-01", "present": 0, "absences": 0, "additions": 0, "departures": 0},
+        {"date": "2025-01-02", "present": 4, "absences": 1, "additions": 2, "departures": 0},
+        {"date": "2025-01-03", "present": 0, "absences": 0, "additions": 0, "departures": 0},
+    ]
+
+
+def test_general_report_errors():
+    client, _ = make_client()
+    assert client.get("/report?from=2025-01-01&to=2025-01-03").status_code == 401
+    assert client.get("/report?from=2025-01-01", headers=AUTH).status_code == 400
+    assert client.get("/report?from=2025-01-05&to=2025-01-03", headers=AUTH).status_code == 400
+    assert client.get(f"/report?{RANGE}&subsidiary_id=2", headers=AUTH).status_code == 403
+    denied, _ = make_client(RoleName.COORDINATOR)
+    assert denied.get(f"/report?{RANGE}", headers=AUTH).status_code == 403

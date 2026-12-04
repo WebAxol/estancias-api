@@ -75,6 +75,7 @@ from src.application.subsidiary.rooms.list.list_usecase import ListRoomsUseCase
 from src.application.subsidiary.rooms.update.update_usecase import UpdateRoomUseCase
 from src.application.report.absences.absences_usecase import AbsencesReportUseCase
 from src.application.report.attendance.attendance_usecase import AttendanceReportUseCase
+from src.application.report.general.general_usecase import GeneralReportUseCase
 from src.application.report.incidents.incidents_usecase import IncidentsReportUseCase
 from src.application.report.personnel_changes.personnel_changes_usecase import (
     PersonnelChangesReportUseCase,
@@ -331,6 +332,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
         AbsencesReportUseCase(report_query, subsidiaries),
         IncidentsReportUseCase(report_query, subsidiaries),
         PersonnelChangesReportUseCase(report_query, subsidiaries),
+        GeneralReportUseCase(report_query, subsidiaries),
         authenticator,
     )
     

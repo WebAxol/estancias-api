@@ -102,3 +102,15 @@ class PersonnelChangeReportRow:
     to_role: str | None
     changed_by_name: str | None
     changed_at: datetime
+@dataclass(frozen=True)
+class DailyReportRow:
+    """Aggregated counts of one calendar day.
+    `present` counts distinct employees with an ON_TIME or LATE record. `absences`
+    counts ABSENT records. `additions` counts employees whose `hired_at` is the day
+    and `departures` those whose `terminated_at` is the day.
+    """
+    work_date: date
+    present: int
+    absences: int
+    additions: int
+    departures: int

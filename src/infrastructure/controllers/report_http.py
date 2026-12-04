@@ -10,6 +10,8 @@ from src.application.report.absences.absences_command import AbsencesReportComma
 from src.application.report.absences.absences_usecase import AbsencesReportUseCase
 from src.application.report.attendance.attendance_command import AttendanceReportCommand
 from src.application.report.attendance.attendance_usecase import AttendanceReportUseCase
+from src.application.report.general.general_command import GeneralReportCommand
+from src.application.report.general.general_usecase import GeneralReportUseCase
 from src.application.report.incidents.incidents_command import IncidentsReportCommand
 from src.application.report.incidents.incidents_usecase import IncidentsReportUseCase
 from src.application.report.personnel_changes.personnel_changes_command import (
@@ -129,9 +131,11 @@ class ReportController:
         absences: AbsencesReportUseCase,
         incidents: IncidentsReportUseCase,
         personnel_changes: PersonnelChangesReportUseCase,
+        general: GeneralReportUseCase,
         authenticator: AuthenticateUseCase,
     ) -> None:
         self._authenticator = authenticator
+        self._general = general
         self._kinds: dict[str, _Kind] = {
             "turnover": _Kind(
                 _TURNOVER_COLUMNS,
@@ -175,6 +179,41 @@ class ReportController:
             ),
         }
 
+    def general(
+        self,
+        authorization: str | None,
+        date_from: str | None,
+        date_to: str | None,
+        subsidiary_id: str | None,
+    ) -> Response:
+        """Daily counts for every calendar day of the range."""
+        try:
+            principal = authenticate(self._authenticator, authorization)
+            days = self._general.execute(
+                GeneralReportCommand(
+                    principal=principal,
+                    date_from=_parse_date(date_from, "from", True),
+                    date_to=_parse_date(date_to, "to", True),
+                    subsidiary_id=_parse_optional_int(subsidiary_id),
+                )
+            )
+            return success(
+                "report generated",
+                {
+                    "days": [
+                        {
+                            "date": day.work_date.isoformat(),
+                            "present": day.present,
+                            "absences": day.absences,
+                            "additions": day.additions,
+                            "departures": day.departures,
+                        }
+                        for day in days
+                    ]
+                },
+            )
+        except Exception as exc:
+            return failure(*map_error(exc))
     def report(
         self,
         authorization: str | None,
