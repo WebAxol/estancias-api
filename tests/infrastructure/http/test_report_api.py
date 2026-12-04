@@ -196,6 +196,9 @@ def test_general_report_returns_every_day_with_zero_fill():
         {"date": "2025-01-02", "present": 4, "absences": 1, "additions": 2, "departures": 0},
         {"date": "2025-01-03", "present": 0, "absences": 0, "additions": 0, "departures": 0},
     ]
+    assert res.json()["data"]["total"] == {
+        "present": 4, "absences": 1, "additions": 2, "departures": 0,
+    }
 
 
 def test_general_report_errors():

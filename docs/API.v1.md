@@ -710,11 +710,15 @@ Columns, in this order:
 `GET /report` (no `kind`). Requires `read.report.*`, with the same site rules as `GET /report/{kind}`. JSON only.
 Query parameters: `from` and `to` (`YYYY-MM-DD`, both required and included, at most 92 days apart) and `subsidiary_id` (optional, same rules as above).
 Responses:
-- 200 `data`: `{ "days": [Day] }`, one `Day` for every calendar day from `from` to `to` in date order. Days without data are returned with all counts at 0.
+- 200 `data`: `{ "days": [Day], "total": Total }`, one `Day` for every calendar day from `from` to `to` in date order. Days without data are returned with all counts at 0. `Total` has the same four counts, each summed over all days of the range.
 - 400 `INVALID_REQUEST`, 401 `UNAUTHENTICATED`, 403 `FORBIDDEN`, 404 `NOT_FOUND` (unknown `subsidiary_id`), as above.
 ```json
 { "date": "2025-01-06", "present": 42, "absences": 3, "additions": 1, "departures": 0 }
 ```
+```json
+{ "present": 126, "absences": 9, "additions": 3, "departures": 1 }
+```
+- `total.present` is the sum of the daily `present` values (person-days), not distinct employees across the range.
 - `present`: distinct employees with an `ON_TIME` or `LATE` record whose `work_date` is the day.
 - `absences`: `ABSENT` records whose `work_date` is the day.
 - `additions`: employees whose `hired_at` is the day. `departures`: employees whose `terminated_at` is the day. A reinstated employee (`terminated_at` back to `NULL`) is no longer counted as a departure.

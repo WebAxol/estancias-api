@@ -261,7 +261,7 @@ CREATE TABLE EmployeeDeniedPermission (
 
 ### `employee_change_type` enum extension
 
-`EmployeeChange.change_type` is a Postgres `ENUM` (`'HIRED', 'TRANSFERRED', 'ROLE_CHANGED', 'TERMINATED', 'REINSTATED'`, migration `006`). Migration `018` adds one value:
+`EmployeeChange.change_type` is a Postgres `ENUM` (`'HIRED', 'TRANSFERRED', 'ROLE_CHANGED', 'EXEMPLEADO', 'REINSTATED'`, migration `006`). Migration `018` adds one value:
 
 ```sql
 ALTER TYPE employee_change_type ADD VALUE 'PERMISSIONS_OVERRIDDEN';
@@ -269,7 +269,7 @@ ALTER TYPE employee_change_type ADD VALUE 'PERMISSIONS_OVERRIDDEN';
 
 `ALTER TYPE ... ADD VALUE` cannot run inside the same transaction block as statements that use the new value in PostgreSQL ≤ 11, but PostgreSQL 17 (this project's image, `db/docker-compose.yml:3`) allows using a newly added enum value later in the same transaction as long as it is not used in the same sub-transaction that added it; to avoid any version ambiguity the migration adds the enum value in its own `BEGIN; ... COMMIT;` block, separate from the `BEGIN; CREATE TABLE ...; COMMIT;` block that creates `EmployeeDeniedPermission` and its triggers, matching how `006-personnel-and-lifecycle.sql` already keeps its `CREATE TYPE` and table creation together but is itself one self-contained migration file with multiple statements. No `CHECK` constraint needs to change: `EmployeeChange.change_type` is typed as the enum itself, not a `CHECK`-constrained text column, so widening the enum is sufficient and requires no application-side migration of existing rows.
 
-This distinct type satisfies requirement 8.9: `personnel_changes` reports (`application/report/personnel_changes`, `PostgresReportQuery.personnel_changes`, `docs/API.v1.md` Report section) already select `change_type::text` and pass it through unfiltered to `PersonnelChangeReportRow.change_type`; a caller filtering or counting by `change_type` in application code (or downstream reporting) can already separate `'PERMISSIONS_OVERRIDDEN'` from `'HIRED'/'TERMINATED'/'ROLE_CHANGED'` without any code change to `PostgresReportQuery` — the new value flows through the same `c.change_type::text` projection used for the other four values. No existing index on `EmployeeChange` (migration `013`, partial indexes on `'HIRED'`/`'TERMINATED'`) needs to change, since those indexes are scoped to their own literal values and are unaffected by a new enum member.
+This distinct type satisfies requirement 8.9: `personnel_changes` reports (`application/report/personnel_changes`, `PostgresReportQuery.personnel_changes`, `docs/API.v1.md` Report section) already select `change_type::text` and pass it through unfiltered to `PersonnelChangeReportRow.change_type`; a caller filtering or counting by `change_type` in application code (or downstream reporting) can already separate `'PERMISSIONS_OVERRIDDEN'` from `'HIRED'/'EXEMPLEADO'/'ROLE_CHANGED'` without any code change to `PostgresReportQuery` — the new value flows through the same `c.change_type::text` projection used for the other four values. No existing index on `EmployeeChange` (migration `013`, partial indexes on `'HIRED'`/`'EXEMPLEADO'`) needs to change, since those indexes are scoped to their own literal values and are unaffected by a new enum member.
 
 ### New permissions and role assignments (migration `018`, continued)
 

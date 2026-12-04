@@ -209,7 +209,13 @@ class ReportController:
                             "departures": day.departures,
                         }
                         for day in days
-                    ]
+                    ],
+                    "total": {
+                        "present": sum(day.present for day in days),
+                        "absences": sum(day.absences for day in days),
+                        "additions": sum(day.additions for day in days),
+                        "departures": sum(day.departures for day in days),
+                    },
                 },
             )
         except Exception as exc:

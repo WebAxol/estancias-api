@@ -255,7 +255,7 @@ Trace: RF-10, HS-10.
 
 1. WHEN a caller with `read.report.*` calls `GET /report/turnover` with optional `from`, `to` and `subsidiary_id`, THE SYSTEM SHALL apply section 3.2. When `from` and `to` are absent, THE SYSTEM SHALL use the previous calendar month.
 2. THE SYSTEM SHALL return one row per site and month: `hires`, `departures`, `absent_days`, `headcount_start`, `headcount_end` and `turnover_rate` (departures divided by average headcount, or null when the average is 0).
-3. THE SYSTEM SHALL take hires and departures from `EmployeeChange` (`HIRED`, `TERMINATED`) and absences from `AssistanceRecord` with status `ABSENT`.
+3. THE SYSTEM SHALL take hires and departures from `EmployeeChange` (`HIRED`, `EXEMPLEADO`) and absences from `AssistanceRecord` with status `ABSENT`.
 4. THE SYSTEM SHALL cap the range at 24 months.
 
 ### R14. CSV export

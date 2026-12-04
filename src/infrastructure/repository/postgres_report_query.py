@@ -36,7 +36,7 @@ _TURNOVER = """
              WHERE c.change_type = 'HIRED' AND c.to_subsidiary_id = s.uniqueId
                AND c.effective_date BETWEEN mo.month_start AND mo.month_end),
            (SELECT count(*) FROM EmployeeChange c
-             WHERE c.change_type = 'TERMINATED' AND c.from_subsidiary_id = s.uniqueId
+             WHERE c.change_type = 'EXEMPLEADO' AND c.from_subsidiary_id = s.uniqueId
                AND c.effective_date BETWEEN mo.month_start AND mo.month_end),
            (SELECT count(*) FROM AssistanceRecord a
               JOIN Employee e ON e.id = a.employee_id
