@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 from src.application.employee.terminate.terminate_command import (
@@ -38,6 +39,12 @@ class TerminateEmployeeUseCase:
         # Terminate the employee
         terminated = employee.terminate(on=terminated_at, reason=command.reason)
 
+        # Erase personal data, keeping the historical record
+        terminated = replace(
+            terminated,
+            name="EXEMPLEADO",
+            email=f"terminated{terminated.id}@internal.com",
+        )
         # Save and return
         self._employees.update(terminated, principal.session.employee_id)
         return self._employees.find_view(terminated.id)

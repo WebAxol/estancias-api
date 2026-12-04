@@ -85,8 +85,8 @@ class PostgresEmployeeRepository(EmployeeRepository):
                     """
                     UPDATE Employee
                     SET subsidiary_id = %s, room_id = %s, roleId = %s, schedule_id = %s,
-                        name = %s, personnel_type_id = %s, terminated_at = %s,
-                        termination_reason = %s
+                        name = %s, email = %s, personnel_type_id = %s,
+                        terminated_at = %s, termination_reason = %s
                     WHERE id = %s
                     """,
                     (
@@ -95,6 +95,7 @@ class PostgresEmployeeRepository(EmployeeRepository):
                         employee.role_id,
                         employee.schedule_id,
                         employee.name,
+                        employee.email,
                         employee.personnel_type_id,
                         employee.terminated_at,
                         employee.termination_reason,
