@@ -438,30 +438,23 @@ Responses:
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
 ## Sync
 ### POST - Upload offline records
-`POST /sync`. Requires authentication (`x-permission: per item`). Uploads records made offline. Each item is processed on its own, by the same use case as its single endpoint, so the permission and scope rules are the same. Each item has its own transaction: a rejected item does not undo or stop the others.
+`POST /sync`. Requires authentication (`x-permission: per item`). Uploads attendance records made offline. Each item is an attendance record as the API returns it (see the Attendance object). Each item is processed on its own, with the rules of its single endpoint, and has its own transaction: a rejected item does not undo or stop the others. A Coordinator or Manager is needed (`write.attendance.local`), with the same scope as `POST /attendance`.
 Request body:
-| Field                | Type   | Required | Notes                                                  |
-|----------------------|--------|----------|--------------------------------------------------------|
-| `items`              | array  | yes      | 1 to 500 objects (`SYNC_MAX_ITEMS`).                   |
-| `items[].type`       | string | yes      | `attendance`, `attendance_self`, `attendance_exit` or `incident`. |
-| `items[].client_uuid`| string | yes      | UUID. Required so that a retried upload never duplicates a record. |
-| `items[].occurred_at`| string | no       | Device time, ISO 8601 with time zone. At most 7 days in the past and 5 minutes in the future. |
-
-Item types and their other fields:
-- `attendance`: one group entry, same fields as an element of `records` in `POST /attendance` (`employee_id`, `status`, `reason`). Same permission and scope as that endpoint.
-- `attendance_self`: the caller's own arrival, same as `POST /attendance/me`.
-- `attendance_exit`: the caller's own exit (`POST /attendance/me/exit`) or, with `employee_id`, another employee's exit (`POST /attendance/exit`).
-- `incident`: same fields as `POST /incident` (`incident_type_id`, `employee_ids`, `description`).
-
-The work date of each record comes from its `occurred_at`, so a record made on Monday and uploaded on Tuesday belongs to Monday.
-
+| Field                | Type    | Required | Notes                                                  |
+|----------------------|---------|----------|--------------------------------------------------------|
+| `items`              | array   | yes      | 1 to 500 objects (`SYNC_MAX_ITEMS`).                   |
+| `items[].client_uuid`| string  | yes      | UUID. Required so that a retried upload never duplicates a record. |
+| `items[].employee_id`| integer | yes      | Employee of the record.                                |
+| `items[].status`     | string  | yes      | `ON_TIME`, `LATE`, `ABSENT` (same rules as `POST /attendance`) or `EXITED` (same rules as `POST /attendance/exit`). |
+| `items[].occurred_at`| string  | yes      | Device time, ISO 8601 with time zone. At most 7 days in the past and 5 minutes in the future. |
+| `items[].reason`     | string  | for `ABSENT` | Not blank for `ABSENT`, at most 255 characters.    |
+Other fields of the Attendance object (`id`, `registered_by`, `registered_at`, `work_date`) are ignored: the server sets them. The work date comes from `occurred_at`, so a record made on Monday and uploaded on Tuesday belongs to Monday. Send an arrival before its exit.
 Responses:
 - 200 `data`: `{ "results": [Result] }`, one per item in request order. A `Result` is `{ "index": 0, "client_uuid": "...", "status": "created" | "duplicate" | "rejected", ... }`:
-  - `created` and `duplicate` carry `data` with the stored record: `{ "attendance": Attendance }` (arrival also has `schedule_missing`) or `{ "incident": Incident }`. `duplicate` means the `client_uuid` was already stored, and nothing new was created.
+  - `created` and `duplicate` carry `data`: `{ "attendance": Attendance }`. `duplicate` means the `client_uuid` was already stored, and nothing new was created.
   - `rejected` carries `error`: `{ "code": "FORBIDDEN", "message": "..." }`. The codes are those of the single endpoint: `INVALID_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, or `INTERNAL_ERROR`.
-- 400 `INVALID_REQUEST`: `items` missing, empty, not an array or over 500 elements; an item that is not an object, has an unknown `type`, or has no `client_uuid`. Nothing is processed.
+- 400 `INVALID_REQUEST`: `items` missing, empty, not an array or over 500 elements; an item that is not an object or has no `client_uuid`. Nothing is processed.
 - 401 `UNAUTHENTICATED`: session missing, expired, or revoked.
-
 ## Capacitation
 ### Capacitation object
 ```json

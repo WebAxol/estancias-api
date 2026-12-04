@@ -296,10 +296,7 @@ def create_app(env: dict[str, str] | None = None) -> FastAPI:
     )
     sync_controller = SyncController(
         record_attendance,
-        arrive_self,
-        exit_self,
         exit_group,
-        record_incident,
         authenticator,
         max_items=int(env.get("SYNC_MAX_ITEMS", "500")),
     )
