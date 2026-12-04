@@ -191,12 +191,84 @@ Implement deny-only per-Coordinator permission overrides across the hexagonal AP
 - [ ] 16. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 17. Write migration 019: permission catalogue metadata and per-role overridability
+  - [x] 17.1 Create `db/migrations/019-permission-metadata.sql`
+    - Add non-null `title`/`description` `TEXT` columns to `Permission`; backfill every existing row by name with the Spanish catalogue text from design.md, then guard with a `DO` block raising an exception if any row is still null before setting the columns `NOT NULL`
+    - Add a non-null `overridable BOOLEAN DEFAULT false` column to `RolePermission`; backfill `overridable = false` for every row, then set `overridable = true` for exactly the Coordinator role's rows for `read.attendance.local`, `write.attendance.local`, `write.incident.local`, `write.capacitation.local`, guarding with a `DO` block that raises an exception unless exactly 4 rows were updated
+    - Wrap the column additions and all backfill statements in one transaction, immediately after `018-employee-permission-overrides.sql` in file ordering
+    - _Requirements: 10.1, 10.4, 10.5, 11.1, 11.3, 11.4, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6_
+
+  - [x] 17.2 In the same migration file, `CREATE OR REPLACE FUNCTION check_employee_denied_permission()` to drop the hardcoded `write.attendance.local` rejection branch from the trigger body (migration 018's version), keeping only the Coordinator-role check (employee's current role is Coordinator) and the RolePermission-membership check (permission is in the Coordinator role's `RolePermission` set); do not `DROP`/`CREATE` the trigger itself, since `CREATE OR REPLACE FUNCTION` re-resolves the function body the existing trigger points to
+    - _Requirements: 12.6_
+
+- [x] 18. Expose per-role overridability through `RoleRepository`
+  - [x] 18.1 Add the abstract method `overridable_permissions_for(role_id: int) -> frozenset[str]` to `RoleRepository` in its domain port module, alongside `permissions_for`, without changing `permissions_for`'s signature or behavior
+    - _Requirements: 11.5, 11.6, 12.1, 12.3_
+
+  - [x] 18.2 Implement `PostgresRoleRepository.overridable_permissions_for`, querying `RolePermission` joined to `Permission` filtered on `rp.role_id = %s AND rp.overridable`
+    - _Requirements: 11.5, 11.6_
+
+  - [x] 18.3 Add a `DEFAULT_OVERRIDABLE_PERMISSIONS` table and `FakeRoleRepository.overridable_permissions_for` to `tests/fakes.py`, keyed by `RoleName`, with the Coordinator entry set to the four names above, leaving `permissions_for` and every existing `FakeRoleRepository()` call site unchanged
+    - _Requirements: 11.5, 11.6_
+
+- [ ] 19. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 20. Add the data-driven deniability policy and its property test
+  - [x] 20.1 Add the pure function `permissions_not_overridable(permission_names: frozenset[str], overridable_permissions: frozenset[str]) -> frozenset[str]` to `src/domain/policies/access_policy.py`, next to `require_permission_write`, returning the set difference with no I/O
+    - _Requirements: 12.1, 12.3_
+
+  - [x] 20.2 Write property test for the data-driven deniability rule
+    - **Property 12: A submitted permission is accepted iff it is Overridable for the Target's role**
+    - **Validates: Requirements 12.1, 12.2, 12.4, 12.6, 12.8**
+    - Extend `tests/domain/policies/test_access_policy_properties.py`
+    - _Requirements: 12.1, 12.2, 12.4, 12.6, 12.8_
+
+- [x] 21. Replace the hardcoded `write.attendance.local` check in `OverrideDeniedPermissionsUseCase`
+  - [x] 21.1 In `src/application/employee/permission/override/override_usecase.py`, replace the literal `write.attendance.local` comparison with `overridable = self._roles.overridable_permissions_for(target.role_id)` followed by `permissions_not_overridable(frozenset(submitted), overridable)`, raising `PermissionNotDeniableError` naming every non-overridable submitted permission when the result is non-empty; keep this check at the same step of the validation order (after the Role_Permissions membership check, before `replace`), so no permission name literal remains in the use case
+    - _Requirements: 12.1, 12.2, 12.4, 12.5, 12.6, 12.7, 12.8_
+
+  - [ ]* 21.2 Update the existing Property 8 test for the amended condition
+    - **Property 8 (amended): Invalid submissions are rejected and change nothing**
+    - **Validates: Requirements 7.1, 7.2, 7.3, 7.5, 7.6, 12.2**
+    - In `tests/application/employee/permission/override/test_override_properties.py`, replace the old "submission contains `write.attendance.local`" condition with "submission contains a permission that is not Overridable for the Target's role" (drawn from `FakeRoleRepository.overridable_permissions_for`)
+    - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 12.2_
+
+  - [ ]* 21.3 Write property test asserting the use case's rejection matches the policy function exactly
+    - **Property 12 (use-case level): `OverrideDeniedPermissionsUseCase` rejects iff `permissions_not_overridable(...)` is non-empty**
+    - **Validates: Requirements 12.1, 12.2, 12.4, 12.6, 12.8**
+    - Same file as 21.2, generating submissions and `overridable_permissions_for` results via `FakeRoleRepository`
+    - _Requirements: 12.1, 12.2, 12.4, 12.6, 12.8_
+
+  - [ ]* 21.4 Write unit test for requirement 12.7
+    - Assert both the "outside Role_Permissions" case (7.3) and the "not Overridable" case (12.2) raise `PermissionNotDeniableError`, with messages that differ
+    - _Requirements: 12.7_
+
+  - [ ]* 21.5 Update the existing Property 5 test for the new deniable universe
+    - **Property 5 (amended): Override replacement is a round trip**
+    - **Validates: Requirements 5.2, 5.3, 5.9, 12.4, 12.6**
+    - In `tests/application/employee/permission/override/test_override_properties.py`, replace the old generation strategy ("drawn from `Role_Permissions` minus the Non_Deniable_Permission") with one drawing submitted sets from the Overridable_Coordinator_Permission values returned by `overridable_permissions_for(role_id)` (via `FakeRoleRepository.overridable_permissions_for`)
+    - _Requirements: 5.2, 5.3, 5.9, 12.4, 12.6_
+
+- [ ] 22. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 23. Update `docs/RBAC.md` for the catalogue metadata and overridability amendment
+  - [ ] 23.1 Add `Permission_Title`/`Permission_Description` columns to the permission catalogue (section 4); add a subsection documenting `Overridable` as a `RolePermission`-level flag (never a `Permission`-level one), naming the four Overridable_Coordinator_Permission values (`read.attendance.local`, `write.attendance.local`, `write.incident.local`, `write.capacitation.local`); state that `Overridable` is independent of `Permission_Title`/`Permission_Description`; and note that this supersedes the previous Non_Deniable_Permission (`write.attendance.local`-only) rule
+    - _Requirements: 10.6, 11.7_
+
+- [ ] 24. Final checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP; the model MUST NOT implement sub-tasks postfixed with `*` as part of automatic task execution unless explicitly requested.
 - Properties 1-11 map one-to-one to the Correctness Properties section of design.md; each property test task cites its property number and the requirement clauses it validates.
 - Integration-level scenarios described in design.md's Testing Strategy (trigger/constraint rejections, concurrent `replace` calls, cross-transaction rollback) live in the sibling `estancias-integration` test suite per the existing CI note and are out of scope for `api/tests/`.
 - Task 4.2 and 9.2 touch shared files (`pg_errors.py`, `errors.py`) that are also touched by no other task in this plan, so no further split was needed to avoid file conflicts.
+- Tasks 17-24 are an amendment (Requirements 10-13) adding `Permission.title`/`description`, `RolePermission.overridable`, the `RoleRepository.overridable_permissions_for` port method, the pure `permissions_not_overridable` policy function, and the corresponding replacement of the hardcoded `write.attendance.local` check in `OverrideDeniedPermissionsUseCase`. Property 12 maps one-to-one to the amended Correctness Properties section of design.md; the amended Property 8 (task 21.2) replaces its old `write.attendance.local`-specific condition per the design's "Amended by Requirement 12" note.
+- Tasks 21.2, 21.3, and 21.5 all touch `tests/application/employee/permission/override/test_override_properties.py` and are therefore placed in different waves below.
+- Tasks 17.1 and 17.2 both touch `db/migrations/019-permission-metadata.sql` and are therefore placed in different waves below.
 
 ## Task Dependency Graph
 
@@ -210,7 +282,14 @@ Implement deny-only per-Coordinator permission overrides across the hexagonal AP
     { "id": 4, "tasks": ["7.3", "7.4", "7.5", "9.4", "9.5", "9.6", "9.7", "9.8", "9.9", "9.10", "12.1"] },
     { "id": 5, "tasks": ["12.2", "12.3", "12.4"] },
     { "id": 6, "tasks": ["12.5", "12.6", "13.1"] },
-    { "id": 7, "tasks": ["15.1", "15.2"] }
+    { "id": 7, "tasks": ["15.1", "15.2"] },
+    { "id": 8, "tasks": ["17.1", "18.1", "20.1"] },
+    { "id": 9, "tasks": ["17.2", "18.2", "18.3", "20.2"] },
+    { "id": 10, "tasks": ["21.1"] },
+    { "id": 11, "tasks": ["21.2"] },
+    { "id": 12, "tasks": ["21.3", "21.4"] },
+    { "id": 13, "tasks": ["21.5"] },
+    { "id": 14, "tasks": ["23.1"] }
   ]
 }
 ```

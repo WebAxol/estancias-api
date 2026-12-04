@@ -13,6 +13,7 @@ from src.application.employee.list.list_command import ListEmployeesCommand
 from src.application.employee.list.list_usecase import ListEmployeesUseCase
 from src.domain.models.role_name import RoleName
 from tests.fakes import (
+    DEFAULT_OVERRIDABLE_PERMISSIONS,
     DEFAULT_PERMISSIONS,
     ROLE_IDS,
     FakeDeniedPermissionRepository,
@@ -113,11 +114,20 @@ def test_with_permissions_never_changes_the_returned_employees(
     # Without the flag, no permissions entries are attached at all.
     assert result_without.permissions == {}
 
+    # A Manager caller only sees the Overridable subset of the Coordinator
+    # baseline; every other caller role still sees the full baseline.
+    expected_keys = (
+        set(coordinator_role_permissions)
+        & DEFAULT_OVERRIDABLE_PERMISSIONS[RoleName.COORDINATOR]
+        if caller_role is RoleName.MANAGER
+        else set(coordinator_role_permissions)
+    )
+
     for view in result_with.page.items:
         value = result_with.permissions[view.employee.id]
         if view.role_name is RoleName.COORDINATOR:
             assert value is not None
-            assert set(value.keys()) == set(coordinator_role_permissions)
+            assert set(value.keys()) == expected_keys
             denied = {
                 employees[i].id: frozenset(names)
                 for i, names in denied_by_coordinator_index.items()

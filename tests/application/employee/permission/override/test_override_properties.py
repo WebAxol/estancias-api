@@ -22,10 +22,11 @@ from src.application.errors import (
     UnknownPermissionError,
 )
 from src.domain.errors import AccessDeniedError
-from src.domain.models.access import ALL_PERMISSIONS, Permission
+from src.domain.models.access import ALL_PERMISSIONS
 from src.domain.models.principal import Principal
 from src.domain.models.role_name import RoleName
 from tests.fakes import (
+    DEFAULT_OVERRIDABLE_PERMISSIONS,
     DEFAULT_PERMISSIONS,
     ROLE_IDS,
     FakeDeniedPermissionRepository,
@@ -40,14 +41,19 @@ from tests.fakes import (
 # A single Coordinator ("the target") and a single Manager ("the caller")
 # with global write scope, so the site check never interferes with the
 # properties below. `DENIABLE_PERMISSIONS` is the Coordinator role's
-# Role_Permissions minus the Non_Deniable_Permission
-# (`write.attendance.local`), per the Deniable_Permission glossary entry.
+# Overridable permissions (requirement 12), and `NON_OVERRIDABLE_PERMISSIONS`
+# is the rest of the Coordinator's Role_Permissions.
 
 TARGET_ID = 10
 CALLER_ID = 99
 
 DENIABLE_PERMISSIONS: list[str] = sorted(
-    DEFAULT_PERMISSIONS[RoleName.COORDINATOR] - {Permission.WRITE_ATTENDANCE_LOCAL}
+    DEFAULT_OVERRIDABLE_PERMISSIONS[RoleName.COORDINATOR]
+)
+
+NON_OVERRIDABLE_PERMISSIONS: list[str] = sorted(
+    DEFAULT_PERMISSIONS[RoleName.COORDINATOR]
+    - DEFAULT_OVERRIDABLE_PERMISSIONS[RoleName.COORDINATOR]
 )
 
 
@@ -243,16 +249,17 @@ def test_permission_outside_coordinator_baseline_is_rejected_and_changes_nothing
     )
 
 
-@given(rest=st.lists(deniable_permissions))
-def test_non_deniable_permission_is_rejected_and_changes_nothing(rest):
-    """Submitting the Non_Deniable_Permission (`write.attendance.local`)
-    raises PermissionNotDeniableError and does not touch the stored
-    Denied_Set, regardless of what else is submitted alongside it."""
+@given(
+    non_overridable=st.sampled_from(NON_OVERRIDABLE_PERMISSIONS),
+    rest=st.lists(deniable_permissions),
+)
+def test_non_deniable_permission_is_rejected_and_changes_nothing(non_overridable, rest):
+    """Submitting a Coordinator permission that is not Overridable raises
+    PermissionNotDeniableError and does not touch the stored Denied_Set,
+    regardless of what else is submitted alongside it."""
     target = make_target()
     assert_rejected_and_unchanged(
-        PermissionNotDeniableError,
-        target,
-        [*rest, Permission.WRITE_ATTENDANCE_LOCAL],
+        PermissionNotDeniableError, target, [*rest, non_overridable]
     )
 
 
