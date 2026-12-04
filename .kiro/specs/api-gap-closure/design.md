@@ -346,7 +346,7 @@ Range rules are command preconditions: `to >= from`, 92 days at most for attenda
 
 `TurnoverRow.turnover_rate = departures / ((headcount_start + headcount_end) / 2)`, or `None` when the average is 0. It is computed in the domain from `TurnoverCounts`.
 
-Turnover SQL: `generate_series` over the months. Hires and departures come from `EmployeeChange` (`HIRED` on `to_subsidiary_id`, `TERMINATED` on `from_subsidiary_id`). Headcount comes from `Employee.hired_at` and `terminated_at` with the current site. Absent days count `AssistanceRecord` rows with status `ABSENT`, joined to the employee's site.
+Turnover SQL: `generate_series` over the months. Hires and departures come from `EmployeeChange` (`HIRED` on `to_subsidiary_id`, `EXEMPLEADO` on `from_subsidiary_id`). Headcount comes from `Employee.hired_at` and `terminated_at` with the current site. Absent days count `AssistanceRecord` rows with status `ABSENT`, joined to the employee's site.
 
 #### Courses, aliases, privacy
 

@@ -251,7 +251,7 @@ The scope of the operation (own subsidiary only, or any subsidiary) always comes
 
 #### 7.5.5 Session invalidation after an override
 
-Overriding a Coordinator's Denied_Set writes one employee change record for that Coordinator, in the same database transaction as the Denied_Set replacement, of a type distinct from `HIRED`, `TRANSFERRED`, `ROLE_CHANGED` and `TERMINATED`. This reuses the invalidation rule of section 7.4: `AuthenticateUseCase` compares the newest `EmployeeChange.changed_at` of the Coordinator with the token's `iat`, both **truncated to whole seconds**.
+Overriding a Coordinator's Denied_Set writes one employee change record for that Coordinator, in the same database transaction as the Denied_Set replacement, of a type distinct from `HIRED`, `TRANSFERRED`, `ROLE_CHANGED` and `EXEMPLEADO`. This reuses the invalidation rule of section 7.4: `AuthenticateUseCase` compares the newest `EmployeeChange.changed_at` of the Coordinator with the token's `iat`, both **truncated to whole seconds**.
 
 - A token whose truncated `iat` is strictly earlier than the truncated `changed_at` of the override is rejected with `401`, even though the system never saw that token's `jti`.
 - A token whose truncated `iat` is equal to or later than the truncated `changed_at` is **not** invalidated by the override: a token issued in the same second as the override survives it. This is the one-second precision limit of the existing rule, unchanged by this feature.
